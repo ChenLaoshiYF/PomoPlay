@@ -1,0 +1,935 @@
+#backgroundView,
+#viewImage,
+.land,
+#viewShade {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+#backgroundView {
+  z-index: -2;
+  background: #ddcdb9;
+}
+.land > div {
+  position: absolute;
+  overflow: hidden;
+}
+.land img {
+  display: block;
+  max-width: none;
+}
+#viewShade {
+  background: rgba(13, 15, 22, var(--shade, 0));
+}
+.photoView #viewShade {
+  background:
+    linear-gradient(#11101a0d 0%, transparent 35%, #2e191114 57%, #21120dd6 100%),
+    rgba(13, 15, 22, var(--shade, 0));
+}
+.photoView #viewShade:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(0deg, transparent 10%, #200d0652 27%, transparent 44%);
+}
+#weather {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  mask-image: linear-gradient(#000 88%, transparent);
+}
+#scene.photoView:after {
+  opacity: 0.006;
+}
+#scene.lowLight #timeRow,
+#scene.lowLight #stats {
+  color: #fffefa;
+  text-shadow: 0 2px 15px #37190966;
+}
+.lowLight #time {
+  text-shadow:
+    0 3px 16px #31180e55,
+    0 1px 3px #251c162b;
+}
+.lowLight #editIcon {
+  opacity: 0.92;
+}
+.lowLight #modes,
+.photoView #variants {
+  background: #fff9f1d9;
+  backdrop-filter: blur(16px);
+}
+.lowLight #clockBottom .circle,
+.photoView .glass {
+  background: #fffefaee;
+  color: #3f322b;
+}
+.playing #scene.photoView #viewShade {
+  background:
+    linear-gradient(#1f182120, #fff2de3b 30%, #fff1dc72 70%, #5631163d), rgba(13, 15, 22, var(--shade, 0));
+}
+.playing #scene.photoView #viewShade:after {
+  display: none;
+}
+.playing #scene.night.scenic #viewShade {
+  background: #040817ca;
+}
+.playing #scene.photoView #hint,
+.playing #scene.scenic .pocket,
+.playing #scene.scenic:not(.night) .nameRow {
+  background: #fffef6e6;
+  color: #392d27;
+}
+.playing #scene.scenic .nameRow {
+  border-radius: 32px;
+  padding: 0 4px 0 0;
+}
+.playing #scene.scenic.night .nameRow,
+.playing #scene.lowLight:not(.photoView) .nameRow {
+  background: #1719219c;
+  color: white;
+}
+.playing #scene.scenic .nameRow .glass {
+  background: none;
+  color: inherit;
+  box-shadow: none;
+}
+.playing #scene.lowLight:not(.photoView) #hint {
+  color: white;
+  background: #26222a66;
+}
+.playing #scene.throughGlass #viewport {
+  inset: 0;
+}
+.playing #scene.throughGlass #viewShade {
+  background: rgba(7, 39, 49, 0.05);
+}
+.workshop #scene.scenic #viewport {
+  background: transparent;
+}
+.workshop #scene.scenic #viewShade {
+  background: linear-gradient(0deg, #402a181a, transparent 60%), rgba(13, 15, 22, var(--shade, 0));
+}
+#wideMix {
+  display: none;
+}
+#shareSettings {
+  margin: 16px 0;
+  background: var(--soft);
+  border-radius: 16px;
+  padding: 11px 15px;
+}
+#shareSettings summary {
+  font-size: 14px;
+  line-height: 2;
+  color: #624531;
+  font-weight: 600;
+}
+#shareSettings input {
+  display: block;
+  font: 13px monospace;
+  user-select: text;
+  width: 100%;
+  background: white;
+  border-radius: 10px;
+}
+#shareSettings > div {
+  display: flex;
+  gap: 9px;
+  margin: 8px 0 3px;
+}
+#shareSettings button {
+  flex: 1;
+  font-size: 13px;
+  color: #433424;
+  background: #fffefa;
+  font-weight: 600;
+}
+#shareSettings #importCombo {
+  background: #473b31;
+  color: white;
+}
+#skyOpen {
+  position: relative;
+  gap: 8px;
+  white-space: nowrap;
+  border-radius: 26px;
+  font-size: 14px;
+  padding: 0 14px;
+  font-weight: 600;
+}
+#skyOpen.live i {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  right: 7px;
+  top: 7px;
+}
+.skyMode #bar #skyOpen {
+  color: #ba422f;
+  background: #fae8de;
+}
+#skyQuick {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 14%;
+  padding: 0 3.7%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  pointer-events: none;
+  color: #382f2a;
+  z-index: 2;
+}
+.playing #skyQuick,
+#viewTools {
+  display: none;
+}
+#skyQuick button,
+#viewTools button {
+  min-height: 43px;
+  min-width: 43px;
+  background: #fffcf1bd;
+  box-shadow: inset 0 0 0 1px #fff6;
+  backdrop-filter: blur(13px);
+  pointer-events: auto;
+  padding: 0 15px;
+  font-size: 13px;
+  font-weight: 600;
+}
+#skyQuick svg,
+#viewTools svg {
+  width: 18px;
+  height: 18px;
+}
+#skyQuick .live,
+#viewTools .live {
+  color: #fff;
+  background: #312922bd;
+}
+#skyQuick .live svg,
+#viewTools .live svg {
+  fill: currentColor;
+}
+@media (hover: hover) {
+  #skyQuick button:hover,
+  #viewTools button:hover {
+    background: #fffefa;
+    color: #33251f;
+  }
+}
+.vista #bar,
+.vista #catalog,
+.vista #clockMenu,
+.vista #clockBottom,
+.vista #viewport,
+.vista #skyQuick {
+  display: none;
+}
+.vista #scene {
+  position: fixed;
+  inset: 0;
+  border-radius: 0;
+  z-index: 6;
+  height: auto;
+}
+.vista #viewTools {
+  display: flex;
+  position: absolute;
+  top: max(18px, env(safe-area-inset-top));
+  left: max(18px, env(safe-area-inset-left));
+  right: max(18px, env(safe-area-inset-right));
+  gap: 9px;
+  opacity: 0.72;
+  transition: opacity 0.25s;
+}
+.vista #viewTools:hover,
+.vista #viewTools:focus-within {
+  opacity: 1;
+}
+#viewTools #leaveVista {
+  margin-right: auto;
+}
+#viewTools #vistaTime {
+  font:
+    600 18px 'Segoe UI',
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+#vistaTime svg {
+  fill: currentColor;
+  width: 14px;
+}
+.vista #scene #viewShade {
+  background: rgba(10, 12, 21, var(--shade, 0));
+}
+.vista #scene #viewShade:after {
+  display: none;
+}
+.vista.skyMode #scene {
+  right: clamp(380px, 40vw, 600px);
+}
+.vista.skyMode #environment {
+  position: fixed;
+  inset: 0 0 0 auto;
+  width: clamp(380px, 40vw, 600px);
+  padding: 22px 25px;
+}
+#skyMask {
+  position: fixed;
+  inset: 0;
+  z-index: 29;
+  background: #1a110c5e;
+}
+#environment {
+  display: flex;
+  position: relative;
+  min-height: 0;
+  min-width: 0;
+  flex-direction: column;
+  z-index: 30;
+  background: var(--bg);
+}
+.skyMode #catalog,
+.skyMode #workPanel {
+  display: none !important;
+}
+.skyHead,
+.skyTabs,
+.skyCheck,
+.skyDial,
+#photoRow,
+.skyLabel,
+#skyPlayer,
+[data-layer],
+#newCombo,
+#myCombos > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.skyHead {
+  justify-content: space-between;
+  flex: none;
+  margin-bottom: 12px;
+}
+.skyTabs {
+  background: var(--soft);
+  padding: 4px;
+  border-radius: 18px;
+  flex: none;
+  gap: 0;
+}
+.skyTabs button {
+  flex: 1;
+  min-height: 41px;
+  font-size: 14px;
+  font-weight: 600;
+  border-radius: 14px;
+  color: #655a54;
+  white-space: nowrap;
+}
+.skyTabs svg,
+.skyLabel svg,
+#photoRow svg,
+.testSound svg,
+#newCombo svg {
+  width: 17px;
+  height: 17px;
+}
+.skyTabs .on {
+  background: #fffefa;
+  color: #b53624;
+  box-shadow: 0 1px 8px #60401912;
+}
+#skyBody {
+  flex: 1;
+  overflow: auto;
+  padding: 17px 8px 14px 3px;
+  margin-left: -3px;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #9482734a transparent;
+}
+.landGrid,
+.mixPresets {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.landGrid button,
+.mixPresets button {
+  position: relative;
+  border-radius: 18px;
+  isolation: isolate;
+  min-width: 0;
+  overflow: hidden;
+  aspect-ratio: 1.74;
+  color: #fff;
+  padding: 13px 14px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  flex-direction: column;
+  font-size: 15px;
+  gap: 4px;
+  background: #584232;
+}
+.landGrid img,
+.mixPresets img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: -2;
+  transition: transform 0.23s;
+}
+.landGrid button:before,
+.mixPresets button:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(0deg, #140d0ac4, transparent 59%);
+  z-index: -1;
+}
+.landGrid button.on,
+.mixPresets button.on {
+  box-shadow: inset 0 0 0 2px #fff;
+  outline: 2px solid var(--accent);
+  outline-offset: 0;
+}
+.landGrid i,
+.landColors i {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.landGrid i {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  background: var(--accent);
+  border-radius: 22px;
+  width: 22px;
+  height: 22px;
+  opacity: 0;
+}
+.landGrid i svg,
+.landColors i svg {
+  width: 14px;
+  height: 14px;
+  stroke-width: 3;
+}
+.landGrid .on i {
+  opacity: 1;
+}
+#photoRow {
+  margin-top: 13px;
+}
+#photoRow button,
+#newCombo button,
+.testSound button {
+  background: #efebe5;
+  border-radius: 14px;
+  font-size: 13px;
+  gap: 7px;
+  font-weight: 600;
+}
+#photoRow button:not(#erasePhoto) {
+  flex: 1;
+}
+#photoRow img {
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  object-fit: cover;
+}
+#photoRow [data-view]:not(.on) svg {
+  display: none;
+}
+#photoRow [data-view].on {
+  color: #ac3f29;
+  background: #fbe5d8;
+}
+.skyLabel {
+  margin-top: 16px;
+  min-height: 38px;
+  justify-content: space-between;
+  font-size: 16px;
+}
+#skyBody > .skyLabel:first-child {
+  margin-top: 0;
+}
+.skyLabel button {
+  color: #a03928;
+  font-weight: 600;
+  font-size: 13px;
+  padding: 0 8px;
+}
+.landColors {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+  margin: 4px 0 0;
+}
+.landColors button {
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  font-size: 15px;
+}
+.landColors i {
+  width: 100%;
+  height: 35px;
+  border-radius: 24px;
+  box-shadow: inset 0 0 0 1px #2c181010;
+}
+.landColors .on i {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.landColors i svg {
+  color: white;
+  background: #ae3729;
+  border-radius: 50%;
+  padding: 2px;
+  opacity: 0;
+  width: 18px;
+  height: 18px;
+}
+.landColors .on i svg {
+  opacity: 1;
+}
+.skyCheck,
+.skyDial,
+[data-layer] {
+  min-height: 46px;
+  justify-content: space-between;
+  font-size: 14px;
+}
+.skyCheck input,
+.skyCheck select {
+  cursor: pointer;
+  accent-color: var(--accent);
+}
+.skyCheck input {
+  width: 20px;
+  height: 20px;
+  margin: 0 4px;
+}
+.skyCheck select {
+  max-width: 45%;
+  min-width: 92px;
+  background: var(--soft);
+  border: none;
+  border-radius: 11px;
+  padding: 7px 8px;
+}
+.skyDial span {
+  min-width: 104px;
+}
+#skyBody input[type='range'] {
+  margin: 0;
+  min-width: 36px;
+  width: auto;
+  flex: 1;
+  padding: 0;
+  background: transparent;
+  accent-color: var(--accent);
+  height: 34px;
+  cursor: pointer;
+}
+#skyBody input[type='range']:focus:not(:focus-visible) {
+  box-shadow: none;
+}
+#skyBody output {
+  font-size: 13px;
+  color: #695f57;
+  width: 40px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+[data-layer] button {
+  font-size: 14px;
+  width: 127px;
+  justify-content: flex-start;
+  padding: 0 8px;
+  color: #655a52;
+  gap: 10px;
+  min-height: 41px;
+  white-space: nowrap;
+}
+[data-layer] button b {
+  font-weight: 500;
+}
+[data-layer].on button {
+  color: #ae3222;
+  background: #fae8dd;
+}
+[data-layer].on button b {
+  font-weight: 650;
+}
+[data-layer] svg {
+  width: 19px;
+  height: 19px;
+}
+[data-layer]:not(.on) input[type='range'] {
+  accent-color: #a99f93 !important;
+}
+.testSound {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+  margin: 8px 0;
+}
+#newCombo {
+  margin: 8px 0 14px;
+}
+#newCombo input {
+  flex: 1;
+  min-width: 0;
+  font-size: 15px;
+  user-select: text;
+}
+#newCombo button {
+  background: #43382e;
+  color: white;
+  padding: 0 16px;
+  min-height: 46px;
+}
+#myCombos > div {
+  background: #efece5;
+  border-radius: 17px;
+  padding: 5px 8px 5px 14px;
+  margin-bottom: 7px;
+}
+.recall {
+  flex: 1;
+  min-width: 0;
+  justify-content: flex-start;
+  text-align: left;
+  gap: 10px;
+}
+#myCombos .recall span {
+  min-width: 0;
+}
+#myCombos button:last-child {
+  color: #8f382a;
+  font-size: 13px;
+}
+.recall b,
+.recall small,
+#skyTrack b,
+#skyTrack small,
+.mixPresets small {
+  display: block;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+  max-width: 100%;
+}
+.recall b,
+#skyTrack b {
+  font-size: 14px;
+}
+.recall small,
+#skyTrack small {
+  color: #6a6057;
+  font-size: 12px;
+  margin-top: 3px;
+}
+.mixPresets button {
+  aspect-ratio: 1.57;
+  text-align: left;
+}
+.mixPresets button:before {
+  background: linear-gradient(0deg, #160f0bde, transparent 85%);
+}
+.mixPresets svg {
+  width: 18px;
+  height: 18px;
+  position: absolute;
+  right: 12px;
+  top: 12px;
+  fill: #fff;
+  filter: drop-shadow(0 1px 2px #3219046b);
+}
+.mixPresets small {
+  font-size: 12px;
+  color: #fffaf3;
+}
+#skyPlayer {
+  background: #eeeae3;
+  border: 1px solid #e8e1d7;
+  border-radius: 24px;
+  padding: 13px 14px;
+  gap: 14px;
+  flex: none;
+  margin-top: 10px;
+}
+#skyTrack {
+  min-width: 0;
+  flex: 1;
+  gap: 1px;
+  justify-content: center;
+  align-items: flex-start;
+  flex-direction: column;
+  text-align: left;
+}
+#skyPlay {
+  background: var(--accent);
+  color: #fff;
+  height: 46px;
+  width: 46px;
+}
+#skyPlay svg {
+  fill: currentColor;
+  width: 18px;
+  height: 18px;
+}
+#goSleep {
+  background: #fffefa;
+}
+#goSleep.set {
+  color: white;
+  background: #4d7061;
+}
+#skyNotice {
+  position: absolute;
+  bottom: 88px;
+  background: #372a24f5;
+  color: white;
+  font-size: 13px;
+  padding: 12px 18px;
+  border-radius: 18px;
+  left: 10%;
+  right: 10%;
+  text-align: center;
+}
+.skyHelp {
+  font-size: 13px;
+  line-height: 1.75;
+  color: #726458;
+}
+@media (hover: hover) {
+  .landGrid button:hover img,
+  .mixPresets button:hover img {
+    transform: scale(1.056);
+  }
+  #skyBody button:not(.on):hover {
+    background-color: #e9e2d9;
+  }
+  #newCombo button:not(.on):hover {
+    background-color: #604d3b;
+  }
+}
+@media (min-width: 1550px) {
+  .landGrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .landGrid button {
+    aspect-ratio: 1.32;
+  }
+}
+@media (max-width: 1110px) {
+  #skyOpen span,
+  #skyQuick span {
+    display: none;
+  }
+  #skyOpen,
+  #skyQuick button {
+    padding: 0;
+    gap: 0;
+  }
+  #skyQuick button {
+    min-height: 42px;
+    min-width: 42px;
+  }
+  .skyTabs button {
+    font-size: 13px;
+    gap: 4px;
+  }
+}
+@media (max-width: 859px), (max-height: 545px) {
+  #environment,
+  .vista.skyMode #environment {
+    position: fixed;
+    inset: auto 0 0 50%;
+    width: min(100%, 565px);
+    transform: translateX(-50%);
+    height: min(85vh, 805px);
+    border-radius: 25px 25px 0 0;
+    padding: 12px 16px max(12px, env(safe-area-inset-bottom));
+    box-shadow: 0 -10px 60px #27191028;
+  }
+  .vista.skyMode #scene {
+    right: 0;
+  }
+  .skyMode #catalog {
+    display: flex !important;
+  }
+  .skyMode.playing #catalog {
+    display: none !important;
+  }
+  .skyHead {
+    margin: 0 0 6px;
+  }
+  .skyHead h2 {
+    font-size: 20px;
+  }
+  #skyBody {
+    padding-top: 14px;
+    padding-right: 4px;
+  }
+  #skyPlayer {
+    padding: 9px 11px;
+    border-radius: 18px;
+    margin-top: 6px;
+  }
+  #skyQuick {
+    height: 16%;
+    padding: 0 3%;
+  }
+  .skyMode main {
+    overflow: hidden;
+  }
+}
+@media (max-width: 670px) {
+  #bar .brand small {
+    display: none;
+  }
+  #skyOpen.live i {
+    right: 3px;
+    top: 6px;
+  }
+  #skyQuick button {
+    min-width: 39px;
+    min-height: 39px;
+  }
+  #skyQuick {
+    padding: 0 9px;
+  }
+  #modes button {
+    padding: 0 11px;
+    min-width: 62px;
+    font-size: 13px;
+  }
+  .landGrid,
+  .mixPresets {
+    gap: 10px;
+  }
+  .landGrid button,
+  .mixPresets button {
+    font-size: 14px;
+    text-align: left;
+    padding: 11px 12px;
+  }
+}
+@media (max-width: 390px) {
+  #bar .brand b {
+    font-size: 16px;
+  }
+  .landGrid button {
+    aspect-ratio: 1.57;
+  }
+  #skyQuick {
+    padding: 0 7px;
+  }
+  #skyQuick button {
+    min-width: 36px;
+    min-height: 36px;
+  }
+  #modes button {
+    padding: 0 7px;
+    min-width: 58px;
+  }
+}
+@media (max-width: 357px) {
+  #bar .brand {
+    gap: 3px;
+  }
+  #bar .brand svg {
+    width: 31px;
+    height: 31px;
+  }
+  #bar .brand b {
+    font-size: 15px;
+  }
+  #bar .tools button {
+    min-width: 32px;
+  }
+  .skyTabs button {
+    gap: 2px;
+    font-size: 12px;
+  }
+  .skyTabs svg {
+    width: 15px;
+  }
+  .skyDial span {
+    min-width: 90px;
+  }
+  [data-layer] button {
+    width: 108px;
+    gap: 6px;
+  }
+  #modes button {
+    min-width: 53px;
+    min-height: 36px;
+    padding: 0 6px;
+  }
+}
+@media (max-height: 545px) and (orientation: landscape) {
+  .playing:not(.focus) #wideMix {
+    display: flex;
+    min-width: 38px;
+  }
+  #skyQuick {
+    width: 46%;
+    height: 44px;
+    top: 8px;
+  }
+  #environment,
+  .vista.skyMode #environment {
+    height: 100%;
+    width: min(78%, 460px);
+    inset: 0 0 0 auto;
+    border-radius: 22px 0 0 22px;
+    transform: none;
+    padding: 6px 14px;
+  }
+  .skyHead {
+    position: absolute;
+    right: 8px;
+    top: 6px;
+  }
+  .skyHead h2 {
+    display: none;
+  }
+  .skyTabs {
+    margin-right: 42px;
+  }
+  .photoView #viewShade {
+    background: linear-gradient(90deg, #200d060a 21%, #220e0b94 80%), rgba(13, 15, 22, var(--shade, 0));
+  }
+  #skyPlayer {
+    margin-top: 3px;
+    padding: 4px 10px;
+  }
+  #skyBody {
+    padding: 10px 5px;
+  }
+  .skyCheck,
+  .skyDial,
+  [data-layer] {
+    min-height: 41px;
+  }
+  .skyTabs button {
+    min-height: 37px;
+  }
+}

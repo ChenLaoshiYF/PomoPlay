@@ -1,0 +1,490 @@
+import {
+  T,
+  skin,
+  flat,
+  group,
+  mesh,
+  ball,
+  ring,
+  baseShadow,
+  canvasMat,
+  cord,
+  V,
+  box,
+  shadow,
+} from './graphics.js'
+import { tau, clamp, seeded, rand, damp, disc, grad } from './common.js'
+import { Lattice } from './lattice.js'
+const spec = {
+  cat: ['mochi', 'jelly', 'foam'],
+  paw: ['foam', 'mochi', 'rubber'],
+  pudding: ['jelly', 'rubber', 'mochi'],
+  slime: ['slime', 'clay', 'jelly'],
+  toast: ['foam', 'clay', 'mochi'],
+  shell: ['jelly', 'mochi', 'slime'],
+}
+const colors = {
+  cat: [
+    ['#fff2dd', '#ffb16d'],
+    ['#ffe1e2', '#fc879c'],
+    ['#f1eddf', '#b7ae98'],
+  ],
+  paw: [
+    ['#fff1d3', '#ff8a99'],
+    ['#ecd6ff', '#b277e2'],
+    ['#40404d', '#ffb2c4'],
+  ],
+  pudding: [
+    ['#ffd86b', '#a13b0e'],
+    ['#ffc4d1', '#cf2351'],
+    ['#b7e688', '#537730'],
+  ],
+  slime: [
+    ['#7442be', '#ff91cf'],
+    ['#00a99c', '#96ffe3'],
+    ['#3976ee', '#a5dafa'],
+  ],
+  toast: [
+    ['#ffe6a3', '#a84916'],
+    ['#b75c32', '#5b2313'],
+    ['#fff1b5', '#dc8446'],
+  ],
+  shell: [
+    ['#fa598a', '#ffe2be'],
+    ['#58c4ad', '#fff1d1'],
+    ['#a990ee', '#b1def5'],
+  ],
+}
+function modify(o, fn) {
+  const a = o.geometry.attributes.position
+  for (let i = 0; i < a.count; i++) a.setXYZ(i, ...fn(a.getX(i), a.getY(i), a.getZ(i)))
+  o.geometry.computeVertexNormals()
+  return o
+}
+function face(p, z, eyes = 0.277, base = -0.015) {
+  for (const s of [-1, 1]) {
+    ball(p, 0.056, 0.07, 0.029, skin('#321f22', { gloss: 0.29 }), s * eyes, base + 0.047, z, 20)
+    ball(p, 0.014, 0.015, 0.009, flat('#fff7e9'), s * eyes - 0.012, base + 0.073, z + 0.027, 12)
+    cord(
+      p,
+      [
+        [0, base + 0.005, z + 0.036],
+        [0.034 * s, base - 0.037, z + 0.035],
+        [0.088 * s, base - 0.038, z + 0.027],
+        [0.118 * s, base - 0.009, z + 0.023],
+      ],
+      0.012,
+      skin('#6d3628'),
+      12,
+    )
+  }
+  ball(p, 0.035, 0.022, 0.016, skin('#8d4d47'), 0, base + 0.012, z + 0.04, 16)
+}
+function cat(p, a, b, i) {
+  const m = skin(a, { accent: b, pattern: 1, gloss: [0.21, 0.51, 0.06][i], grain: [0.39, 0.15, 0.85][i] })
+  const primary = modify(ball(p, 1, 1, 1, m, 0, 0, 0, 108), (x, y, z) => {
+    const t = Math.max(0, y) * Math.exp(-((Math.abs(x) - 0.624) ** 2) / 0.031 - (z * z) / 0.06)
+    const xx = x * (1 - 0.092 * y)
+    return [
+      xx * 1.036 + Math.sign(x) * t * 0.105,
+      y * 0.754 - 0.046 + Math.pow(Math.max(0, -y - 0.6), 2) * 0.57 + t * 0.422,
+      z * 0.745 * (1 - 0.095 * y),
+    ]
+  })
+  for (const s of [-1, 1]) {
+    const ear = ball(
+      p,
+      0.093,
+      0.114,
+      0.046,
+      skin('#f99989', { gloss: 0.11, grain: 0.54 }),
+      s * 0.675,
+      0.678,
+      0.163,
+      30,
+    )
+    ear.rotation.z = -s * 0.39
+    modify(ear, (x, y, z) => [x * (1 - y * 2.8), y, z])
+    for (let i = 0; i < 2; i++) {
+      const y = -0.081 + i * 0.079
+      cord(
+        p,
+        [
+          [s * 0.563, y, 0.627],
+          [s * 0.629, y + 0.012, 0.601],
+          [s * 0.701, y + 0.024, 0.567],
+        ],
+        0.0105,
+        skin('#bb6550', { gloss: 0 }),
+        12,
+      )
+    }
+    const foot = ball(p, 0.199, 0.109, 0.17, skin(a, { grain: 0.3 }), s * 0.415, -0.636, 0.338, 28)
+    foot.rotation.z = s * 0.15
+  }
+  face(p, 0.708, 0.302, -0.038)
+  for (const j of [-1, 0, 1]) {
+    const y = 0.462 + 0.038 * Math.abs(j)
+    const t = ball(
+      p,
+      0.043,
+      j ? 0.084 : 0.122,
+      0.027,
+      skin(b, { grain: 0.45, gloss: 0.14 }),
+      j * 0.143,
+      y,
+      0.499 - 0.047 * Math.abs(j),
+      24,
+    )
+    t.rotation.x = -0.84
+    t.rotation.z = -j * 0.29
+  }
+  return primary
+}
+function paw(p, a, b, i) {
+  const m = skin(a, { grain: 0.51, gloss: 0.115 }),
+    pad = skin(b, { gloss: 0.37, gel: 0.16 })
+  const primary = ball(p, 0.839, 0.668, 0.496, m, 0, -0.237, 0, 76)
+  for (let i = 0; i < 4; i++) {
+    const t = (i - 1.5) * 0.554,
+      x = Math.sin(t) * 0.99,
+      y = 0.119 + 0.57 * Math.cos(t)
+    ball(p, 0.291, 0.366, 0.37, m, x, y, 0, 42).rotation.z = -t * 0.72
+    ball(p, 0.169, 0.22, 0.132, pad, x, y, 0.31, 36).rotation.z = -t * 0.72
+  }
+  const bean = ball(p, 0.517, 0.356, 0.204, pad, 0, -0.273, 0.407, 72)
+  modify(bean, (x, y, z) => [x * (1 - y * 0.59), y + Math.cos(x * 8) * 0.089 - x * x * 0.036, z])
+  return primary
+}
+function pudding(p, a, b) {
+  const lathe = (profile, m) => {
+    const pts = new T.SplineCurve(profile.map((v) => new T.Vector2(...v))).getPoints(45)
+    return modify(mesh(p, new T.LatheGeometry(pts, 145), m), (x, y, z) => {
+      const f = 1 + 0.043 * Math.cos(12 * Math.atan2(x, z)) * (1.22 - y * 0.66)
+      return [x * f, y, z * f]
+    })
+  }
+  const body = lathe(
+    [
+      [0.001, -0.75],
+      [0.849, -0.75],
+      [0.99, -0.655],
+      [0.96, -0.434],
+      [0.75, 0.368],
+      [0.667, 0.486],
+      [0.001, 0.488],
+    ],
+    skin(a, { gloss: 0.69, gel: 0.58, accent: '#fff1bd', pattern: 7 }),
+  )
+  const glaze = lathe(
+    [
+      [0.724, 0.391],
+      [0.705, 0.48],
+      [0.616, 0.526],
+      [0.31, 0.531],
+      [0.001, 0.527],
+    ],
+    skin(b, { gloss: 0.82, gel: 0.2 }),
+  )
+  modify(glaze, (x, y, z) => [
+    x,
+    y - Math.max(0, 0.462 - y) * Math.pow(0.5 + 0.5 * Math.sin(9 * Math.atan2(x, z)), 5) * 1.65,
+    z,
+  ])
+  ball(p, 0.194, 0.187, 0.186, skin('#c92532', { gloss: 0.88, gel: 0.36 }), 0.061, 0.699, 0.03)
+  cord(
+    p,
+    [
+      [0.055, 0.85, 0],
+      [0.097, 0.956, 0.013],
+      [0.2, 1.03, 0.012],
+      [0.282, 1.04, 0.024],
+    ],
+    0.018,
+    skin('#538030'),
+  )
+  p.rotation.x = 0.21
+  return body
+}
+function slime(p, a, b, i) {
+  const body = modify(
+    ball(
+      p,
+      1.084,
+      0.846,
+      0.62,
+      skin(a, { accent: b, pattern: 2, gloss: 0.81, gel: 0.65, grain: 0.075 }),
+      0,
+      0,
+      0,
+      102,
+    ),
+    (x, y, z) => {
+      const f = 1 + 0.055 * Math.sin(x * 6.8 + y * 5.1) + 0.044 * Math.sin(y * 8.3 - z * 2.3)
+      return [x * f, y * f, z * f + 0.017 * Math.cos(10 * x + 6 * y)]
+    },
+  )
+  const rng = seeded(85),
+    mats = ['#ffd86d', '#fff5dc', '#ffa4be', '#c0f6ff'].map((c) => skin(c, { gloss: 0.51, metal: 0.31 }))
+  for (let j = 0; j < 115; j++) {
+    const rad = Math.sqrt(rng()) * 0.962,
+      t = rng() * tau,
+      x = 1.084 * rad * Math.cos(t),
+      y = 0.846 * rad * Math.sin(t),
+      z = 0.62 * Math.sqrt(1 - rad * rad)
+    const f = 1 + 0.055 * Math.sin(x * 6.8 + y * 5.1) + 0.044 * Math.sin(y * 8.3 - z * 2.3),
+      r = 0.011 + rng() * 0.029
+    ball(p, r, r * 0.89, r * 0.6, mats[j % 4], x * f, y * f, z * f + 0.017 * Math.cos(10 * x + 6 * y), 9)
+  }
+  return body
+}
+function toast(p, a, b, i) {
+  const m = skin(a, { accent: b, pattern: 4, grain: 1, gloss: 0.034 })
+  const mod = (x, y, z) => [
+    x * (1 + 0.133 * Math.exp(-((y - 0.515) ** 2) / 0.055)),
+    y + Math.max(0, y - 0.4) * Math.cos(x * 4.9) * 0.26,
+    z + 0.022 * Math.cos(x * 5 + y) * Math.cos(y * 3.4),
+  ]
+  const body = modify(box(p, 1.69, 1.64, 0.648, 0.216, m, 0, -0.018, 0, 18), mod)
+  const rim = modify(
+    box(p, 1.8, 1.725, 0.51, 0.219, skin(b, { grain: 0.92, gloss: 0.055 }), 0, -0.018, -0.084, 16),
+    mod,
+  )
+  for (const s of [-1, 1]) {
+    ball(p, 0.111, 0.057, 0.027, skin('#f59577'), 0.448 * s, -0.15, 0.325, 20)
+    ball(p, 0.053, 0.07, 0.027, skin('#472929'), 0.3 * s, -0.025, 0.344, 16)
+  }
+  cord(
+    p,
+    [
+      [-0.095, -0.093, 0.355],
+      [0, -0.153, 0.36],
+      [0.095, -0.093, 0.355],
+    ],
+    0.014,
+    skin('#613a28'),
+  )
+  box(p, 0.436, 0.277, 0.115, 0.046, skin('#ffd349', { gloss: 0.55 }), 0.075, 0.392, 0.376, 5).rotation.z =
+    -0.24
+  p.rotation.set(0.094, -0.21, -0.115)
+  return body
+}
+function shell(p, a, b) {
+  const body = ball(
+    p,
+    0.905,
+    0.905,
+    0.905,
+    skin(a, { gloss: 0.74, gel: 0.54, pattern: 2, accent: '#fff3b6' }),
+    0,
+    0,
+    0,
+    80,
+  )
+  return body
+}
+function crust(e, color) {
+  const points = [],
+    bins = [],
+    rng = seeded(329),
+    m = skin(color, { gloss: 0.29, grain: 0.31, accent: '#fff8ef', pattern: 7 })
+  const count = 64
+  for (let j = 0; j < count; j++) {
+    const t = j * 2.39996,
+      z = 1 - (2 * (j + 0.5)) / count,
+      r = Math.sqrt(1 - z * z)
+    points.push(V(r * Math.sin(t) + rng() * 0.102, r * Math.cos(t) + rng() * 0.102, z).normalize())
+    bins.push([])
+  }
+  const sphere = new T.IcosahedronGeometry(0.963, 18),
+    at = sphere.attributes.position
+  const v = V()
+  for (let i = 0; i < at.count; i += 3) {
+    v.fromBufferAttribute(at, i)
+    let best = 0,
+      d = -2
+    for (let j = 0; j < count; j++) {
+      const proj = points[j].dot(v)
+      if (proj > d) {
+        d = proj
+        best = j
+      }
+    }
+    for (let j = i; j < i + 3; j++) bins[best].push(at.getX(j), at.getY(j), at.getZ(j))
+  }
+  sphere.dispose()
+  return bins.map((bin, j) => {
+    const g = new T.BufferGeometry(),
+      c = points[j].clone().multiplyScalar(0.94)
+    const pos = Float32Array.from(bin)
+    for (let i = 0; i < pos.length; i += 3) {
+      pos[i] = (pos[i] - c.x) * 0.993
+      pos[i + 1] = (pos[i + 1] - c.y) * 0.993
+      pos[i + 2] = (pos[i + 2] - c.z) * 0.993
+    }
+    g.setAttribute('position', new T.BufferAttribute(pos, 3))
+    g.setAttribute('normal', new T.Float32BufferAttribute(bin, 3))
+    const o = mesh(e.root, g, m)
+    o.position.copy(c)
+    return { o, c, v: V(), damage: 0, flying: false }
+  })
+}
+export function soft(kind) {
+  return (e, i = 0) => {
+    e.sound.prime(3)
+    e.sound.prime(4)
+    const m = spec[kind][i],
+      s = e.sound,
+      l = new Lattice(m),
+      base = baseShadow(
+        e.root,
+        kind === 'paw' ? 2.05 : 2.42,
+        kind === 'shell'
+          ? -0.974
+          : kind === 'slime'
+            ? -0.874
+            : kind === 'toast'
+              ? -0.984
+              : kind === 'paw'
+                ? -0.917
+                : -0.791,
+        0.465,
+      )
+    const root = group(e.root),
+      [a, b] = colors[kind][i]
+    const body = { cat, paw, pudding, slime, toast, shell }[kind](root, a, b, i)
+    const parts = []
+    root.updateMatrixWorld(true)
+    root.traverse((o) => {
+      if (!o.geometry) return
+      const g = o.geometry
+      g.applyMatrix4(o.matrixWorld)
+      const at = g.attributes.position
+      const binding = l.bind(at.array)
+      g.setAttribute('rest', new T.BufferAttribute(binding.points, 3))
+      g.setAttribute('pinch', new T.BufferAttribute(new Float32Array(at.count), 1))
+      o.frustumCulled = false
+      o.position.set(0, 0, 0)
+      o.rotation.set(0, 0, 0)
+      parts.push({ g, at, binding, o })
+    })
+    root.rotation.set(0, 0, 0)
+    const pieces = kind === 'shell' ? crust(e, b) : []
+    let idle = true,
+      settle = 0
+    function press(p) {
+      const hit = e.hit(p, [root])
+      if (!hit) return
+      const { point, object, face } = hit
+      const a = object.geometry.attributes.position,
+        k = face.a
+      const rest = object.geometry.attributes.rest
+      p.touch = {
+        x: point.x + rest.getX(k) - a.getX(k),
+        y: point.y + rest.getY(k) - a.getY(k),
+        z: point.z + rest.getZ(k) - a.getZ(k),
+        dx: 0,
+        dy: 0,
+        f: 0.24,
+        age: 0,
+      }
+      p.ooX = p.x
+      p.ooY = p.y
+      idle = false
+      settle = 0
+      s.contact('press', p.touch, m, p.x, p.pressure)
+      s.play(kind === 'slime' ? 'goo' : 'soft', p.x, 0.58, m === 'foam' ? 0.78 : 1)
+      s.buzz(1)
+    }
+    return {
+      span: kind === 'paw' || kind === 'pudding' || kind === 'toast' ? 2.72 : 2.64,
+      down: press,
+      move(p) {
+        if (!p.touch) return press(p)
+        const speed = Math.hypot(p.vx, p.vy)
+        p.touch.speed = speed
+        if (speed > 0.09) {
+          s.play(
+            kind === 'slime' ? 'wet' : 'rub',
+            p.x,
+            clamp(0.12 + speed * 0.11, 0.12, 0.53),
+            0.81 + clamp(speed * 0.11, 0, 0.52),
+          )
+          if (kind === 'slime' && speed > 0.72) s.play('goo', p.x, 0.42, 0.82)
+        }
+      },
+      up(p, cancel) {
+        if (p.touch && !cancel) {
+          s.contact('release', p.touch, m, p.x, p.touch.f, 0, Math.hypot(p.touch.dx, p.touch.dy))
+          s.play(m === 'foam' ? 'rub' : 'peel', p.x, 0.46, 1.02)
+          s.buzz(1)
+        }
+      },
+      tick(dt) {
+        const touches = []
+        for (const p of e.hands.values()) {
+          const t = p.touch
+          if (!t) continue
+          t.age += dt
+          t.f = p.pen ? clamp(0.23 + p.pressure * 1.03) : 0.39 + 0.6 * (1 - Math.exp(-t.age * 7))
+          t.dx = p.x - p.ooX
+          t.dy = p.y - p.ooY
+          t.speed = (t.speed || 0) * Math.exp(-dt * 8.4)
+          s.contact('hold', t, m, p.x, t.f * e.prefs.softness, t.speed, Math.hypot(t.dx, t.dy))
+          if (pieces.length) {
+            let broken = 0
+            for (const f of pieces) {
+              if (f.flying || !f.o.visible) continue
+              const dist = Math.hypot(f.c.x - p.x, f.c.y - p.y)
+              if (dist > 0.52 + t.age * 0.26 || f.c.z < -0.18 - t.age * 0.81) continue
+              f.damage += dt * (1.25 + 6 * Math.max(0, 1 - dist / 0.46) + t.age * 2)
+              f.o.position.copy(f.c).multiplyScalar(1 + Math.min(f.damage, 1) * 0.055)
+              if (f.damage >= 1) {
+                f.flying = true
+                broken++
+                f.v.set(f.c.x * 2.1 + rand(-1, 1), rand(0.55, 2.65), rand(-0.4, 1.6))
+              }
+            }
+            if (broken) {
+              s.play('chip', p.x, 0.85)
+              s.buzz(2)
+            }
+          }
+          touches.push(t)
+        }
+        for (const f of pieces)
+          if (f.flying && f.o.visible) {
+            f.v.y -= dt * 5.8
+            f.o.position.addScaledVector(f.v, dt)
+            f.o.rotation.x += dt * 3
+            f.o.rotation.z += dt * 4
+            if (f.o.position.y < -2.6) f.o.visible = false
+            e.draw(0.12)
+          }
+        if (idle) return
+        l.softness = e.prefs.softness
+        l.speed = e.prefs.speed
+        l.update(dt, touches)
+        if (!touches.length) {
+          settle += dt
+          if (l.energy < 0.0012 || settle > (m === 'clay' ? 19 : 9)) {
+            idle = true
+            l.d.fill(0)
+            l.v.fill(0)
+            l.hist.fill(0)
+          }
+        } else settle = 0
+        for (const { g, at, binding, o } of parts) {
+          l.deform(binding, at.array, g.attributes.pinch.array)
+          at.needsUpdate = true
+          g.attributes.pinch.needsUpdate = true
+          if (at.count > 90) g.computeVertexNormals()
+          g.boundingSphere = null
+        }
+        base.scale.x = 1 + clamp(l.energy) * 0.19
+        if (!idle) e.draw(0.075)
+      },
+      lattice: l,
+    }
+  }
+}

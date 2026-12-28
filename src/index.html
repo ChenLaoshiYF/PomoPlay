@@ -1,0 +1,47 @@
+<!doctype html><html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="theme-color" content="#faf8f3"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; media-src data: blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'none'; base-uri 'none'"><title>番茄小憩 · PomoPlay</title><!--ICON--><style>/*STYLE*/</style></head>
+<body>
+<div id="app">
+<header id="bar">
+<button class="brand" id="home" aria-label="返回番茄钟"><span id="logo"></span><b>番茄小憩</b><small>PomoPlay</small></button>
+<div class="tools"><button id="volume" title="声音"></button><button id="fullscreen" title="全屏"></button><button id="settings" title="偏好设置"></button></div>
+</header>
+<main>
+<section id="scene">
+<div id="clockMenu">
+<div id="modes" class="segment"><button>专注</button><button>短休</button><button>长休</button></div>
+</div>
+<div id="clockBottom">
+<div id="timeRow"><button id="edit" title="调整时间"><span id="time">25:00</span><span id="editIcon"></span></button></div>
+<div id="timerActions"><button id="restart" title="重置时间" class="circle"></button><button id="play" class="primary"></button><button id="skip" title="切换到下一阶段" class="circle"></button></div>
+<div id="stats"></div>
+</div>
+<div id="toyHead">
+<div class="nameRow"><button id="mobileShelf" class="glass" title="打开玩具箱"></button><button id="back" title="返回番茄钟" class="glass"></button><h1 id="name"></h1><button id="like" title="收藏"></button></div>
+<div class="pocket"><button id="toClock" title="回到番茄钟"></button><button id="miniPlay" title="开始计时"></button></div>
+</div>
+<div id="viewport" aria-label="互动区" role="application" tabindex="0"></div>
+<div id="toyFoot">
+<div id="hint"></div>
+<div id="tray">
+<button id="library" class="glass" title="打开玩具箱"></button>
+<button id="reset" class="glass" title="重玩"></button>
+<div id="variants" class="segment"></div>
+<button id="immersive" class="glass" title="沉浸模式"></button>
+<button id="more" class="glass" title="换一个玩具"></button>
+</div>
+</div>
+<button id="restore" class="glass" title="退出沉浸"></button>
+<div id="msg" role="status"></div>
+</section>
+<aside id="catalog">
+<div id="shelfTop"><h2>玩具箱</h2><span id="amount"></span><div class="grow"></div><button id="random" class="quiet"></button><button id="search" title="搜索"></button><button id="closeShelf" title="关闭"></button></div>
+<div id="query" hidden><input type="search" placeholder="搜索玩具或玩法" aria-label="搜索玩具"><button id="endSearch" title="结束搜索"></button></div>
+<div id="categoryBar"><div id="filter"></div><button id="allCats" aria-expanded="false" title="展开分类"></button></div><div id="cards"></div>
+</aside>
+</main>
+</div>
+<div id="mask" hidden><section id="panel" role="dialog" aria-modal="true" aria-labelledby="panelTitle"><div class="dialogHead"><h2 id="panelTitle"></h2><button id="close" title="关闭"></button></div><div id="content"></div></section></div>
+<div id="finish" hidden role="status"><div id="finishText"></div><button id="proceed"></button><button id="dismiss" title="暂不开始"></button></div>
+<script>/*APP*/</script>
+</body></html>

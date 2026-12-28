@@ -1,0 +1,13 @@
+* text=auto eol=lf
+*.webp binary
+*.jpg binary
+*.png binary
+*.ico binary
+*.icns binary
+*.mp3 binary
+*.wasm binary
+*.gif binary
+*.mp4 binary
+# Preserve the two verbatim build inputs when archiving and checking out.
+src/index.html -text whitespace=cr-at-eol
+THIRD_PARTY_NOTICES.txt -text whitespace=-trailing-space
