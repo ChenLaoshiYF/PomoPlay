@@ -1,0 +1,498 @@
+#planner.book {
+  --paper: white;
+  --a: #292a30;
+  --t: #f4f4f4;
+  background: white;
+  color: #27282e;
+}
+#planner.book[data-skin='1'] {
+  background: #f6fff9;
+  --a: #225947;
+}
+#planner.book[data-skin='2'] {
+  background: #f8f7ff;
+  --a: #51439d;
+}
+.pcover {
+  position: relative;
+  align-self: center;
+  width: 100%;
+  max-width: 540px;
+}
+#planner .pcover > svg {
+  width: 100%;
+  height: clamp(90px, 16vh, 156px);
+}
+.pcoverline {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: -24px 6px 0;
+}
+.pcoverline label {
+  font-size: 17px;
+  font-weight: 750;
+  line-height: 1.28;
+  position: relative;
+  margin-right: auto;
+  font-variant-numeric: tabular-nums;
+}
+#planner .pcoverline input {
+  opacity: 0;
+  position: absolute;
+  inset: 0;
+  height: 100%;
+}
+.pcoverline input::-webkit-calendar-picker-indicator {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+#planner .pcoverline button {
+  border: 2px solid currentColor;
+  width: 38px;
+  min-height: 38px;
+  border-radius: 50%;
+  padding: 0;
+}
+#planner .pcoverline .avatar {
+  width: 44px;
+  height: 44px;
+  background: #fff4c9;
+}
+#planner .avatar svg {
+  width: 36px;
+  height: 36px;
+}
+#planner .pcoverline .round:last-child {
+  border: none;
+}
+#planner .pcoverline .round:last-child svg {
+  width: 42px;
+  height: 42px;
+  stroke-width: 1.3;
+}
+#planner .ribbon {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin: 0 -10px;
+}
+#planner .ribbon button {
+  min-height: 32px;
+  padding: 4px 12px;
+  font-size: 13px;
+}
+#planner .ribbon .flag {
+  border: 1.6px solid;
+  border-left: 0;
+  border-radius: 0;
+  min-width: 110px;
+  max-width: 58%;
+  overflow: hidden;
+  justify-content: space-between;
+  background: white;
+}
+.book .q2 {
+  --dot: #f0b43c;
+  --wash: #fff1ca;
+  --deep: #926218;
+}
+.book .q3 {
+  --dot: #64bf8f;
+  --wash: #e7f9ed;
+  --deep: #33825c;
+}
+.book .q1 {
+  --dot: #829ee7;
+  --wash: #e8eefe;
+  --deep: #4d63a3;
+}
+.book .q0 {
+  --dot: #f47676;
+  --wash: #ffdddd;
+  --deep: #bf353a;
+}
+#planner .quad {
+  position: relative;
+  background: white;
+  border: 2px solid #292a30;
+  border-radius: 8px;
+  gap: 0;
+  padding: 5px 9px;
+  color: inherit;
+  box-shadow: 0 2px 0 #26262619;
+}
+#planner .bind {
+  position: absolute;
+  top: -13px;
+  left: 6px;
+}
+#planner .bind svg {
+  width: 52px;
+  height: 20px;
+}
+#planner .qtitle {
+  align-self: stretch;
+  justify-content: flex-end;
+  padding: 3px 0 5px;
+  min-height: 28px;
+  font-size: 13px;
+  border-radius: 0;
+  border-bottom: 2px solid var(--dot);
+  gap: 5px;
+}
+#planner .qtitle i {
+  width: 10px;
+  height: 7px;
+  background: var(--wash);
+  border: 1px solid var(--dot);
+  transform: rotate(-9deg);
+}
+#planner .quad .pr {
+  background: none;
+  border-radius: 0;
+  border-bottom: 1px dashed #dad9d6;
+  box-shadow: none;
+  flex-wrap: nowrap;
+  padding: 3px 0;
+}
+#planner .quad .box {
+  border-radius: 50%;
+  border-width: 1.6px;
+}
+#planner .quad .go {
+  background: transparent;
+  width: 22px;
+  min-height: 32px;
+  opacity: 0.8;
+}
+#planner .quad .go svg {
+  width: 13px;
+  height: 13px;
+}
+#planner .quad .prtext {
+  font-weight: 500;
+  min-width: 0;
+}
+#planner .quad .checked .prtext {
+  color: #aca9a3;
+}
+#planner .quad .blank {
+  margin: auto;
+  color: #8d8d92;
+  font-weight: 400;
+  font-size: 12px;
+  flex-direction: column;
+}
+#planner .quad .blank svg {
+  width: 40px;
+  height: 40px;
+}
+#planner.book .pgrid {
+  margin-top: 10px;
+  row-gap: 20px;
+}
+#planner.book .pweek {
+  background: transparent;
+  padding: 0;
+}
+#planner.book .pweek button {
+  background: none;
+  color: inherit;
+  gap: 5px;
+  padding: 0;
+  border-radius: 0;
+}
+#planner.book .pweek small {
+  font-weight: 650;
+  color: inherit;
+}
+#planner.book .pweek b {
+  font-size: 15px;
+  border-radius: 50%;
+  width: 27px;
+  line-height: 27px;
+}
+#planner.book .pweek .selected b {
+  background: var(--a);
+  color: white;
+}
+#planner.book .pweek .now b {
+  outline: 1px dashed;
+}
+#planner.book .pweek i {
+  background: var(--dot);
+  width: 5px;
+  height: 5px;
+}
+#planner .pnav {
+  display: none;
+}
+@media (min-width: 761px) {
+  #planner.book .pinner {
+    padding-top: 4px;
+  }
+  .book .pcover {
+    max-width: 100%;
+  }
+  #planner.book .pcover > svg {
+    height: 98px;
+  }
+  .book .pcoverline {
+    margin-top: -58px;
+    margin-bottom: 16px;
+  }
+  #planner.book .ribbon {
+    margin: 0;
+  }
+  #planner.book .flag {
+    border-left: 1.6px solid;
+  }
+}
+@media (max-width: 760px) {
+  #planner.book .ptop,
+  #planner.book .ptools,
+  #planner .pside > button,
+  #planner .padd {
+    display: none;
+  }
+  #planner .pside {
+    padding: 0;
+    overflow: visible;
+  }
+  #planner .pnav {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    padding: 7px 0;
+  }
+  #planner .pnav button {
+    font-size: 11px;
+    color: #8b8c91;
+    gap: 2px;
+    font-weight: 500;
+    padding: 1px;
+  }
+  #planner .pnav svg {
+    width: 24px;
+    height: 24px;
+    stroke-width: 1.6;
+  }
+  #planner .pnav .here {
+    color: #24252b;
+    font-weight: 700;
+  }
+  #planner .pnav .blackplus {
+    color: white;
+    flex: 0 0 46px;
+    min-height: 46px;
+    border-radius: 50%;
+    background: #282930;
+    position: relative;
+  }
+  #planner .blackplus:before {
+    content: '';
+    position: absolute;
+    width: 4px;
+    height: 6px;
+    background: #282930;
+    top: -4px;
+    border-radius: 2px;
+  }
+  #planner .blackplus svg {
+    stroke-width: 2.5;
+  }
+  #planner.book .pinner {
+    padding: 6px 10px 13px;
+    gap: 8px;
+  }
+  #planner.book .pgrid {
+    column-gap: 9px;
+  }
+  #planner .quad {
+    padding: 5px 7px;
+  }
+  #planner .quad .prtext {
+    font-size: 14px;
+  }
+  #planner .quad .prtext small {
+    font-size: 10px;
+  }
+  #planner .quad .qtitle {
+    font-size: 12px;
+  }
+  #planner .quad .pr {
+    min-height: 41px;
+  }
+  #planner .quad .box {
+    width: 18px;
+    height: 18px;
+  }
+  #planner .quad .steps button {
+    font-size: 11px;
+    padding: 3px 4px;
+    min-height: 29px;
+  }
+}
+@media (max-width: 365px) {
+  #planner .quad .qtitle {
+    font-size: 11px;
+  }
+  #planner .quad {
+    padding: 5px;
+  }
+  #planner .quad .prtext {
+    font-size: 12px;
+  }
+}
+#planner .pcoverline {
+  margin-top: -7px;
+}
+#planner .calart svg {
+  width: 100%;
+  height: 99px;
+}
+#planner.calbook,
+#planner.focusbook {
+  --a: #292930;
+  --paper: white;
+  background: white;
+}
+#planner .pmonth {
+  gap: 1px;
+  background: #edece8;
+  padding: 0;
+  border-radius: 0;
+}
+#planner .pmonth button {
+  justify-content: flex-start;
+  min-height: 72px;
+  border-radius: 0;
+  padding: 4px 0;
+  gap: 1px;
+  background: white;
+}
+#planner .pmonth .selected {
+  color: #262830;
+}
+#planner .pmonth .selected b {
+  background: #262830;
+  border-radius: 50%;
+  width: 22px;
+  color: white;
+}
+#planner .pmonth em {
+  font-style: normal;
+  font-size: 10px;
+  max-width: 100%;
+  width: 100%;
+  background: var(--wash);
+  box-shadow: inset 2px 0 var(--dot);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-weight: 500;
+}
+#planner .pmonth > small {
+  background: #fff;
+  padding: 6px 0;
+}
+#planner.focusbook .ptools {
+  display: none;
+}
+#planner.focusbook .pinner {
+  padding-bottom: 14px;
+  background:
+    linear-gradient(#39333106 1px, transparent 1px), linear-gradient(90deg, #39333106 1px, transparent 1px);
+  background-size: 19px 19px;
+}
+.pstart {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-evenly;
+  flex: 1;
+  width: min(100%, 420px);
+  margin: auto;
+  gap: 8px;
+}
+.focushead,
+.suggest {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+}
+#planner .focushead svg {
+  width: 22px;
+  height: 22px;
+}
+#planner .focushead .selected {
+  color: #272930;
+  border-radius: 0;
+  background: linear-gradient(transparent 54%, #ffdf80 54% 71%, transparent 71%);
+}
+#planner .pstart .pick,
+#planner .pstart .begin {
+  border-radius: 45px;
+  border: 1.8px solid #28292e;
+  padding: 8px 24px;
+  max-width: 94%;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+#planner .pstart .begin {
+  background: #28292e;
+  color: #fff;
+  width: 174px;
+  height: 45px;
+  font-size: 16px;
+}
+#planner .pstart .dial {
+  width: min(28vh, 61vw, 255px);
+  height: min(28vh, 61vw, 255px);
+  border-radius: 50%;
+  border: 2px solid #24242b;
+  background: white;
+  box-shadow: inset 0 3px 9px #302f3624;
+  font: 700 42px Georgia;
+  margin: 12px 0;
+}
+#planner .pstart > svg {
+  width: 100%;
+  height: clamp(80px, 13vh, 125px);
+}
+.presets {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+#planner .presets button {
+  border: 1px solid #3f3f41;
+  background: white;
+  border-radius: 22px;
+  padding: 3px 0;
+  min-height: 30px;
+  font-size: 12px;
+}
+@media (min-width: 761px) {
+  #planner.book .pcoverline {
+    margin-top: -58px;
+  }
+}
+@media (max-width: 760px) {
+  #planner:is(.calbook, .focusbook) .ptop {
+    display: none;
+  }
+  #planner.calbook .pinner {
+    padding-bottom: 20px;
+  }
+  #planner .pmonth button {
+    min-height: clamp(55px, 9.7vh, 110px);
+  }
+}

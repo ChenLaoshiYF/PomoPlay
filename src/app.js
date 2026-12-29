@@ -36,6 +36,7 @@ import { mountLenses } from './lens.js'
 import { toys } from './catalog.js'
 import notices from '../THIRD_PARTY_NOTICES.txt'
 import { logo } from './logo.js'
+import { Planner } from './planner.js'
 const $ = (id) => document.getElementById(id),
   all = (s) => Array.from(document.querySelectorAll(s))
 const icon = (o) => createElement(o).outerHTML
@@ -130,6 +131,7 @@ function refresh(reset = false) {
   }
 }
 function completed(event) {
+  planner.complete(event)
   if (Date.now() - event.at < 90000 && prefs.alarm) {
     sound.wake()
     sound.play('metal', 0, 0.65, 0.84, true)
@@ -162,6 +164,7 @@ function confirmChange(fn) {
 }
 const resetClock = (mode) =>
   confirmChange(() => {
+    planner.unbind()
     timer.reset(mode)
     refresh(true)
     stage.draw(0.6)
@@ -253,7 +256,7 @@ function settings() {
       range('speed', '恢复速度', 60, 150) +
       '<p>轻点番茄钟的时间可以改分钟数。键盘空格控制计时，R 重玩，F 进入沉浸，Esc 返回。手机振动取决于系统和硬件。</p><p>当前渲染方式为' +
       (stage.renderer ? 'WebGL 3D' : '软件渲染，画质简化') +
-      '。偏好和进度仅保存在本机。应用关闭或被系统挂起时，返回后会校正计时，期间可能听不到提示音。</p><details><summary>番茄小憩 0.4.0 · 第三方许可</summary><pre id="credits"></pre></details><button class="primary" id="done">完成</button>',
+      '。偏好和进度仅保存在本机。应用关闭或被系统挂起时，返回后会校正计时，期间可能听不到提示音。</p><details><summary>番茄小憩 0.5.0 · 第三方许可</summary><pre id="credits"></pre></details><button class="primary" id="done">完成</button>',
   )
   $('credits').textContent = notices
   $('level').value = prefs.volume * 100
@@ -476,6 +479,7 @@ function query(v) {
   }
 }
 function goBack() {
+  if (planner.back()) return true
   if (!$('mask').hidden) close()
   else if (world?.back()) return true
   else if (bench.back()) return true
@@ -621,6 +625,7 @@ $('filter').addEventListener(
   { passive: false },
 )
 document.addEventListener('keydown', (e) => {
+  if (planner.shown || e.defaultPrevented) return
   if (e.key === 'Escape') {
     goBack()
     return
@@ -647,6 +652,7 @@ document.addEventListener('keydown', (e) => {
     chosen ? focus(!app.classList.contains('focus')) : world.vista(!app.classList.contains('vista'))
   if (e.code === 'KeyN') bench.is() ? bench.random() : random()
 })
+const planner = Planner({ storage, timer, logo, open, toggle, confirmChange, sound, prefs, refresh })
 const tex = surface(120),
   randomSeed = seeded()
 for (let i = 0; i < 10800; i++) {
@@ -661,6 +667,7 @@ open(null)
 function tick() {
   const day = timer.s.day
   timer.tick()
+  planner.tick()
   world.tick()
   refresh(day !== timer.s.day)
 }

@@ -1,5 +1,9 @@
 # 番茄小憩 · PomoPlay
 
+0.5.0 本地预览版在首页顶部加入「计划」。点活页标题添加任务，点任务旁的三角形开始专注。手机底栏可切换月历、专注和个人记录。参见[使用说明和功能对照](docs/计划模块对照.md)。下方公开下载仍为 0.4.0。
+
+![计划、月历和专注](docs/images/planning.png)
+
 打开番茄钟，选一处风景，在雨声里捏一只麻薯小猫，或把咸鸭蛋的脆壳一片片剥开。做完一段专注，再去玩具箱挑一个小游戏。全程可以离线，无账号、广告或内购。
 
 [下载 0.4.0](https://github.com/ChenLaoshiYF/PomoPlay/releases/tag/v0.4.0) · [看 32 秒有声演示](https://github.com/ChenLaoshiYF/PomoPlay/releases/download/v0.4.0/PomoPlay-Preview.mp4) · [验收记录](docs/验收记录.md) · [调研与设计](docs/调研与设计.md)
