@@ -9,8 +9,8 @@ using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 [assembly:AssemblyTitle("番茄小憩 · PomoPlay")]
 [assembly:AssemblyProduct("PomoPlay")]
-[assembly:AssemblyFileVersion("0.3.0.0")]
-[assembly:AssemblyVersion("0.3.0.0")]
+[assembly:AssemblyFileVersion("0.4.0.0")]
+[assembly:AssemblyVersion("0.4.0.0")]
 class Program {
  static string app = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"PomoPlay");
  [DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr value);

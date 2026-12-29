@@ -16,6 +16,8 @@ import {
   cord,
 } from './graphics.js'
 import { clamp, damp, tau, rand, seeded, grad, surface, disc, nearLine } from './common.js'
+import { Pendulum, stringLength, suspension, tilt } from './pendulum.js'
+import { Membrane, siliconeRow } from './membrane.js'
 const rows = [
   ['#fa7266', '#ffae5a', '#ffdf6c', '#67cd93', '#5bb7ed', '#a989f8'],
   ['#78c6df', '#85d6d8', '#baf2e0', '#fbefb6', '#ffcda7', '#ffa080'],
@@ -41,7 +43,11 @@ export function gridToy(type) {
       first = true
     shadow(e.root, 0.034, -0.068, -0.51, 3.01, 2.883, 0.31, '#4c2d24')
     if (keys) box(p, 2.088, 2.088, 0.181, 0.091, skin('#5e575a', { gloss: 0.29 }), 0, 0, -0.12)
-    if (wrap) box(p, 2.134, 2.134, 0.037, 0.018, skin('#d8eef6', { gloss: 0.23, grain: 0.8 }), 0, 0, -0.115)
+    if (wrap) {
+      const film = skin('#c6d9dc', { gloss: 0.458, grain: 0.243, gel: 0.26 })
+      film.defines = { FILM_BASE: 1 }
+      box(p, 2.069, 2.065, 0.018, 0.008, film, 0, 0, -0.037)
+    }
     const colors = keys
       ? [
           ['#f9ebd2', '#e78759', '#88afa4', '#515455'],
@@ -53,7 +59,7 @@ export function gridToy(type) {
       const y = space * ((N - 1) * 0.5 - j),
         c = colors[Math.floor((j * colors.length) / N)]
       const mat = skin(c, { gloss: wrap ? 0.81 : 0.19, grain: 0.29 })
-      if (!keys && !wrap) box(p, 2.05, space + 0.01, 0.132, 0.058, mat, 0, y, -0.091, 4)
+      if (!keys && !wrap) siliconeRow(p, y, r, N, space, mat)
       for (let k = 0; k < N; k++) {
         const x = space * (k - (N - 1) * 0.5),
           g = group(p, x, y),
@@ -62,23 +68,27 @@ export function gridToy(type) {
         if (keys) {
           const color = k === N - 1 || j === N - 1 ? colors[1] : j === 0 && k === 0 ? colors[2] : colors[0]
           box(g, space * 0.938, space * 0.938, 0.137, 0.05, skin(colors[3]), 0, -0.012, 0.003)
-          const top = box(
-            pivot,
-            space * 0.88,
-            space * 0.87,
-            0.188,
-            0.06,
-            skin(color, { gloss: 0.16, grain: 0.45 }),
-            0,
-            0,
-            0.123,
-          )
-          const a = top.geometry.attributes.position
+          const cap = skin(color, { gloss: 0.239, grain: 0.351 })
+          const geo = new T.BoxGeometry(0.404, 0.404, 0.204, 14, 14, 8)
+          const top = mesh(pivot, geo, cap, 0, 0, 0.127)
+          const a = geo.attributes.position
+          const rad = 0.042
           for (let q = 0; q < a.count; q++) {
-            const f = 1 - a.getZ(q) * 0.93
-            a.setXYZ(q, a.getX(q) * f, a.getY(q) * f, a.getZ(q))
+            let x = a.getX(q),
+              y = a.getY(q),
+              z = a.getZ(q)
+            const px = clamp(x, -0.202 + rad, 0.202 - rad),
+              py = clamp(y, -0.202 + rad, 0.202 - rad)
+            const pz = clamp(z, -0.102 + rad, 0.102 - rad)
+            const r = rad / (Math.hypot(x - px, y - py, z - pz) || rad)
+            x = px + (x - px) * r
+            y = py + (y - py) * r
+            z = pz + (z - pz) * r
+            const f = 0.973 - 0.83 * z
+            const dish = 0.019 * clamp((z - 0.043) * 17) * (1 - (x / 0.202) ** 2)
+            a.setXYZ(q, x * f, y * f, z - dish)
           }
-          top.geometry.computeVertexNormals()
+          geo.computeVertexNormals()
           const c = surface(128)
           c.fillStyle = '#433c46'
           c.textAlign = 'center'
@@ -90,7 +100,10 @@ export function gridToy(type) {
             64,
             122,
           )
-          mesh(pivot, new T.PlaneGeometry(0.22, 0.22), canvasMat(c), 0, 0, 0.219)
+          if (e.renderer) {
+            cap.defines = { PRINTED_KEY: 1 }
+            cap.uniforms.glyph = { value: new T.CanvasTexture(c.canvas) }
+          } else mesh(pivot, new T.PlaneGeometry(0.22, 0.22), canvasMat(c), 0, 0, 0.218)
           cell.cap = top
         } else {
           ring(
@@ -100,59 +113,30 @@ export function gridToy(type) {
             wrap ? skin('#abc5d9', { gloss: 0.91 }) : mat,
             0,
             0,
-            -0.006,
+            wrap ? -0.012 : -0.004,
             36,
           )
-          const color = wrap ? '#b9deeb' : c
+          const color = wrap ? '#accdd4' : c
           const material = skin(color, {
-            gloss: wrap ? 0.93 : 0.26,
-            gel: wrap ? 0.73 : 0,
-            grain: wrap ? 0.15 : 0.38,
+            gloss: wrap ? 0.86 : 0.318,
+            gel: wrap ? 0.56 : 0.112,
+            grain: wrap ? 0.104 : 0.272,
           })
-          const geo = new T.SphereGeometry(r * 0.97, 32, 12, 0, tau, 0, Math.PI / 2)
-          geo.rotateX(Math.PI / 2)
-          const bubble = mesh(pivot, geo, material)
-          cell.cap = bubble
+          const pocket = (cell.pocket = new Membrane(
+            r * 0.974,
+            wrap,
+            (j * N + k) * 2.399963,
+            e.prefs.quality === 1 || !e.renderer,
+          ))
+          cell.cap = mesh(pivot, pocket.g, material)
           cell.mat = material
-          const dim = wrap ? '#bfd8e1' : c
-          const back = ball(
-            g,
-            r * 0.944,
-            r * 0.944,
-            0.008,
-            skin(dim, { gloss: 0.05, grain: wrap ? 1 : 0.25 }),
-            0,
-            0,
-            -0.03,
-            24,
-          )
-          cell.back = back
-          if (!wrap) {
-            back.visible = false
-          }
-          if (wrap)
-            for (let l = 0; l < 3; l++) {
-              const t = (l * tau) / 3 + k
-              const q = cord(
-                g,
-                [
-                  [0, 0, -0.011],
-                  [r * 0.2 * Math.sin(t + 0.392), r * 0.3 * Math.cos(t), -0.011],
-                  [r * 0.8 * Math.sin(t), r * 0.78 * Math.cos(t), -0.012],
-                ],
-                r * 0.019,
-                skin('#f4fcff'),
-                5,
-              )
-              q.visible = false
-              ;(cell.cracks ??= []).push(q)
-            }
-          pivot.scale.z = 0.641
+          if (wrap) material.defines = { AIR_POCKET: 1 }
         }
         cells.push(cell)
       }
     }
     if (keys) p.rotation.x = 0.204
+    else p.rotation.x = wrap ? 0.061 : 0.086
     let demoTimer = 0,
       playStep = 0
     function demo() {
@@ -174,8 +158,8 @@ export function gridToy(type) {
           if (d >= space * 0.453 || q.held.has(hand.id)) continue
           if (current) q.held.add(hand.id)
           if (!current && Math.hypot(hand.px - q.x, hand.py - q.y) < space * 0.48) continue
-          q.value = 0.79
-          q.v = 3
+          q.value = 0.176
+          q.v = 16
           s.play('key', q.x, 0.85, 1.09 - q.x * 0.17)
           s.buzz(1)
           if (i === 2 && seq.length) {
@@ -196,15 +180,17 @@ export function gridToy(type) {
           }
         } else if (d < r * 1.08 && !q.on) {
           q.on = true
-          q.v = 11
+          const approach = clamp(Math.hypot(hand.vx || 0, hand.vy || 0) * 0.14)
+          const energy = hand.pen ? clamp(hand.pressure + 0.179) : 0.673 + 0.21 * approach
+          q.v = (wrap ? 14 : 7) + energy * 6
           count++
           s.play(
             wrap ? 'snap' : 'pop',
             q.x,
-            rand(0.66, 0.94),
-            rand(0.86, 1.16) * (wrap && i === 2 ? 0.74 : 1),
+            0.466 + energy * 0.532,
+            rand(0.947, 1.057) * (0.898 + 0.138 * energy) * Math.sqrt(N / (wrap ? 8 : 6)),
           )
-          s.buzz(wrap ? 1 : 2)
+          s.buzz(wrap ? 1 : 2, 'snap')
           if (count === N * N) {
             turn = 0.001
             e.hint(wrap ? '换一张新的气泡纸' : '整板翻面，接着按吧')
@@ -260,15 +246,14 @@ export function gridToy(type) {
           }
           const f = clamp(q.value, 0, 1.1)
           if (keys) {
-            q.pivot.position.z = -0.124 * f
+            q.pivot.position.z = -0.105 * f
+            q.pivot.rotation.x = -0.056 * f
             q.pivot.position.y = -0.029 * f
-            q.cap.material.uniforms.gloss.value = 0.16 + 0.8 * f
+            q.cap.material.uniforms.gloss.value = 0.239 + (playing ? 0.62 : 0.038) * f
           } else {
-            q.pivot.scale.z = wrap ? 0.64 - 0.618 * f : 0.65 - 1.095 * f
-            q.mat.uniforms.gloss.value = wrap ? 0.93 - 0.81 * f : 0.26 - 0.22 * f
-            q.mat.uniforms.gel.value = wrap ? 0.73 * (1 - f) : 0
-            q.cap.visible = !wrap || f < 0.91
-            if (q.cracks) for (const o of q.cracks) o.visible = f >= 0.9
+            q.pocket.update(f)
+            q.mat.uniforms.gloss.value = wrap ? 0.86 - 0.167 * f : 0.318 - 0.152 * f
+            q.mat.uniforms.gel.value = wrap ? 0.56 - 0.233 * f : 0.112
           }
           e.draw(0.08)
         }
@@ -371,138 +356,113 @@ export function spinner(e, i) {
 }
 export function cradle(e, i) {
   const s = e.sound,
-    N = [5, 6, 4][i],
-    r = 0.858 / N,
-    Y = 0.715,
-    L = 1.197,
-    balls = []
+    stand = new Pendulum(i)
+  const { balls, radius: r } = stand
   const m =
     i === 0
-      ? steel()
+      ? skin('#d1d6df', { gloss: 0.77, metal: 0.91, grain: 0.045 })
       : i === 1
-        ? skin('#d09b57', { gloss: 0.39, metal: 0.29, pattern: 5, accent: '#ffe094' })
-        : skin('#61bdb6', { gloss: 0.82, gel: 0.75 })
-  const rod = steel('#adb6c5'),
-    root = group(e.root)
-  baseShadow(root, 2.86, -0.964, 0.39)
-  box(
-    root,
-    2.532,
-    0.161,
-    0.777,
-    0.068,
-    skin('#695044', { pattern: 5, accent: '#9b7157', grain: 0.42 }),
-    0,
-    -0.83,
-    -0.2,
-  ).rotation.x = 0.22
-  for (const z of [-0.54, 0.34]) {
-    const y = Y - z * 0.19
+        ? skin('#cd8951', { gloss: 0.31, metal: 0.028, pattern: 5, accent: '#ffe19d', grain: 0.24 })
+        : skin('#4cbcb2', { gloss: 0.89, gel: 0.79 })
+  const rod = steel(i === 1 ? '#d5ae70' : '#c3cad7')
+  const cordMat = skin(i === 1 ? '#825734' : '#605959', { metal: 0.43, gloss: 0.44 })
+  const root = group(e.root)
+  root.rotation.x = tilt
+  const wood = skin(i === 2 ? '#443e40' : '#76412b', {
+    pattern: 5,
+    accent: i === 2 ? '#65534d' : '#b8865c',
+    grain: 0.41,
+  })
+  const trim = steel(i === 1 ? '#d8ad5f' : '#b8bfca')
+  baseShadow(e.root, 2.88, -1.006, 0.382)
+  box(root, 2.596, 0.133, 1.135, 0.043, wood, 0, -0.846, 0, 5)
+  box(root, 2.552, 0.018, 1.092, 0.008, trim, 0, -0.777)
+  box(root, 2.534, 0.052, 1.064, 0.022, wood, 0, -0.746)
+  const gap = 0.402,
+    ties = []
+  for (const z of [-gap, gap]) {
+    for (const side of [-1, 1]) {
+      cyl(root, 0.083, 0.061, rod, side * 1.139, -0.705, z, 28)
+      cyl(root, 0.054, 0.102, rod, side * 1.139, -0.651, z, 28)
+    }
     cord(
       root,
       [
-        [-1.122, -0.805 - z * 0.18, z],
-        [-1.122, y - 0.086, z],
-        [-1.049, y, z],
-        [-0.89, y, z],
-        [0.89, y, z],
-        [1.049, y, z],
-        [1.122, y - 0.086, z],
-        [1.122, -0.805 - z * 0.18, z],
+        [-1.139, -0.694, z],
+        [-1.139, suspension - 0.139, z],
+        [-1.094, suspension - 0.039, z],
+        [-1.02, suspension, z],
+        [-0.884, suspension, z],
+        [0.884, suspension, z],
+        [1.02, suspension, z],
+        [1.094, suspension - 0.039, z],
+        [1.139, suspension - 0.139, z],
+        [1.139, -0.694, z],
       ],
-      0.035,
+      0.036,
       rod,
-      54,
+      84,
     )
   }
-  for (let j = 0; j < N; j++) {
-    const x = (j - (N - 1) * 0.5) * 2 * r
-    const pivot = group(root, x, Y, 0)
-    for (const z of [-0.48, 0.34]) {
-      const line = cord(
+  for (const b of balls) {
+    const pivot = group(root, b.x, suspension)
+    for (const z of [-gap, gap]) {
+      // Each thread pivots about a point exactly on the two fixed rails.
+      cyl(root, 0.048, 0.056, trim, b.x, suspension, z, 20).rotation.z = Math.PI / 2
+      const thread = cyl(
         pivot,
-        [
-          [0, -z * 0.193, z],
-          [0, -L / 2 - z * 0.092, z * 0.48],
-          [0, -L + r * 0.91, 0],
-        ],
-        0.006,
-        skin('#635b4d'),
+        0.00645,
+        Math.hypot(stringLength, z),
+        cordMat,
+        0,
+        -stringLength * 0.5,
+        z * 0.5,
+        8,
       )
-      ball(pivot, 0.026, 0.029, 0.026, rod, 0, -z * 0.193, z, 12)
+      thread.rotation.x = Math.atan2(z, stringLength)
     }
-    ball(pivot, r, r, r, m, 0, -L, 0)
-    const sh = shadow(root, x, -0.795, 0.21, r * 2.54, 0.101, 0.39)
-    balls.push({ x, pivot, a: 0, w: 0, sh })
+    ball(pivot, r, r, r, m, 0, -stringLength, 0, 48)
+    const sh = shadow(root, b.x, -0.718, 0, r * 2.91, r * 2.95, 0.52, '#1b100c')
+    sh.rotation.x = -Math.PI * 0.5
+    ties.push({ b, pivot, sh })
   }
-  let drag = null,
-    time = 0
-  function move(p) {
-    if (p.id !== drag?.id) return
-    const b = balls[drag.k]
-    let a = clamp(Math.atan2(p.x - b.x, Math.max(0.18, Y - p.y)), -1.29, 1.29)
-    if (drag.k < N / 2) a = Math.min(a, 0)
-    else a = Math.max(a, 0)
-    for (let j = 0; j < N; j++)
-      if (drag.k < N / 2 ? j <= drag.k : j >= drag.k) {
-        balls[j].a = a
-        balls[j].w = 0
-      }
+  function project() {
+    let active = false
+    for (const { b, pivot, sh } of ties) {
+      pivot.rotation.z = b.a
+      const height = 1 - Math.cos(b.a)
+      sh.position.x = b.x + stringLength * Math.sin(b.a) + 0.03 + height * 0.11
+      sh.scale.setScalar(2.95 * r * (1 + height * 0.968))
+      sh.material.opacity = 0.62 * Math.exp(-height * 5.27) * clamp((1.239 - Math.abs(sh.position.x)) / 0.26)
+      if (Math.abs(b.w) + Math.abs(b.a) > 0.003) active = true
+    }
+    return active
   }
   return {
-    span: 3.49,
+    span: 3.53,
+    stand,
     thumbnail() {
-      balls[0].pivot.rotation.z = balls[0].a = -0.678
+      balls[0].a = -0.731
+      project()
     },
     down(p) {
-      const x = p.x
-      let k = 0
-      for (let j = 1; j < N; j++) if (Math.abs(x - balls[j].x) < Math.abs(x - balls[k].x)) k = j
-      drag = { id: p.id, k }
-      move(p)
+      stand.hold(p)
     },
-    move,
+    move(p) {
+      stand.move(p)
+    },
     up(p, cancel) {
-      if (p.id !== drag?.id) return
-      const b = balls[drag.k]
-      if (Math.abs(b.a) < 0.087 && !cancel) b.a = drag.k < N / 2 ? -0.72 : 0.72
-      drag = null
+      stand.release(p, cancel)
     },
     tick(dt) {
-      const steps = Math.ceil(dt * 300),
-        sub = dt / steps
-      for (let k = 0; k < steps; k++) {
-        for (const [j, b] of balls.entries()) {
-          if (drag && (drag.k < N / 2 ? j <= drag.k : j >= drag.k)) continue
-          b.w -= (Math.sin(b.a) * 10.6 + 0.043 * b.w) * sub
-          b.a += b.w * sub
-        }
-        for (let t = 0; t < N; t++)
-          for (let j = 0; j < N - 1; j++) {
-            const a = balls[j],
-              b = balls[j + 1]
-            if (a.a > b.a) {
-              const imp = a.w - b.w
-              if (imp > 0) {
-                a.w -= 0.997 * imp
-                b.w += 0.997 * imp
-                if (imp > 0.26 && !drag) {
-                  s.play(i === 1 ? 'clack' : 'metal', a.x, Math.min(0.93, imp * 0.44), i === 2 ? 1.31 : 0.95)
-                  s.buzz(1)
-                }
-              }
-              const error = (a.a - b.a) * 0.5
-              a.a -= error
-              b.a += error
-            }
-          }
+      stand.advance(dt)
+      if (stand.hit > 0.25) {
+        const v = clamp(0.042 + stand.hit * 0.358, 0.09, 0.94)
+        s.play(i === 1 ? 'clack' : 'metal', stand.soundX, v, [0.93, 0.714, 1.31][i])
+        if (i === 1) s.play('knock', stand.soundX, v * 0.66, 0.74)
+        s.buzz(v > 0.72 ? 2 : 1, i === 1 ? 'fold' : 'key')
       }
-      for (const b of balls) {
-        b.pivot.rotation.z = b.a
-        b.sh.position.x = b.x + L * Math.sin(b.a)
-        b.sh.material.opacity = 0.34 * Math.max(0, 1 - Math.abs(b.a) * 1.19)
-        if (Math.abs(b.w) + Math.abs(b.a) > 0.005) e.draw(0.1)
-      }
+      if (project()) e.draw(0.088)
     },
   }
 }

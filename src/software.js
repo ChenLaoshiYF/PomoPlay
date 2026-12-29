@@ -54,7 +54,7 @@ export class Software {
         nrm = attrs.normal?.array,
         uv = attrs.uv?.array
       const U = mat.uniforms,
-        tex = read(mat.map),
+        tex = read(mat.map || mat.uniforms?.slip?.value),
         geoIdx = geo.index?.array
       const stride = attrs.position.data?.stride || 3,
         count = geo.userData.liveVertices ?? attrs.position.count

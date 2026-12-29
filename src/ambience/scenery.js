@@ -226,6 +226,8 @@ export class Landscape {
     } else if (enabled) el.style.background = view.fill
     this.holder.append(el)
     this.photo = el
+    this.stage.sceneImage = el.querySelector('img')
+    this.stage.rig?.setWindow(this.stage.sceneImage, view)
     if (!old) return
     if (!this.prefs.gentle && enabled && el.animate)
       el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 460, easing: 'ease-out' })
@@ -304,6 +306,7 @@ export class Landscape {
         bottom.firstElementChild.style.cssText = base + 'bottom:0;height:' + b + 'px;'
       }
     }
+    this.stage.rig?.layout()
     const scale = Math.min(1.32, devicePixelRatio || 1, 1040 / Math.max(w, height, 1))
     this.canvas.style.height = height + 'px'
     this.canvas.width = Math.max(1, Math.round(w * scale))

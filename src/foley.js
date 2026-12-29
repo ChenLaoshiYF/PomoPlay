@@ -345,7 +345,9 @@ export class Foley {
       const low = a.createBiquadFilter()
       low.type = 'lowpass'
       low.Q.value = 0.4
-      low.frequency.value = clamp((id === 'motor' ? 1130 : 15200) * r * r, 490, 18400)
+      const cutoff =
+        id === 'motor' ? 1130 : channel === 'putty' ? 8670 : channel === 'friction' ? 11600 : 15200
+      low.frequency.value = clamp(cutoff * r * r, 490, 18400)
       src.connect(low).connect(gain)
     } else src.connect(gain)
     const g = gain.gain

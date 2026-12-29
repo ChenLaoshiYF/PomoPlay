@@ -136,8 +136,10 @@ export class Stack {
       }
     }
     for (const s of this.sheets) {
+      const before = s.broken
       dirty = dirty || s.dirty
       if (s.tick(dt)) moving = true
+      if (before !== s.broken) dirty = true
     }
     if (dirty) this.release()
     return moving

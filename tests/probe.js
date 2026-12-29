@@ -14,6 +14,7 @@
     } catch (e) {
       log({ coreError: String(e).slice(0, 139) })
     }
+    log({ tactileBridge: typeof window.SoftideTouch?.feel === 'function' })
     const a = sound.ctx
     if (!a) {
       log({ noAudio: true })

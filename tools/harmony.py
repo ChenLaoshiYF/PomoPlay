@@ -15,11 +15,11 @@ def generate(d,oh):
  write('entry/build-profile.json5',dict(apiType='stageMode',targets=[dict(name='default')]))
  for p,typ in [('', 'appTasks'),('entry/', 'hapTasks')]:
   write(p+'hvigorfile.ts',"import { "+typ+" } from '@ohos/hvigor-ohos-plugin';\nexport default {system: "+typ+", plugins: []};\n")
-  config=dict(name='entry' if p else 'pomoplay',version='0.3.0',dependencies={})
+  config=dict(name='entry' if p else 'pomoplay',version='0.4.0',dependencies={})
   if not p:config['modelVersion']=ver
   write(p+'oh-package.json5',config)
  write('hvigor/hvigor-config.json5',dict(modelVersion=ver,dependencies={}))
- write('AppScope/app.json5',dict(app=dict(bundleName='cn.yifan.pomoplay',vendor='PomoPlay',versionCode=3,versionName='0.3.0',icon='$media:mark',label='$string:app_name')))
+ write('AppScope/app.json5',dict(app=dict(bundleName='cn.yifan.pomoplay',vendor='PomoPlay',versionCode=4,versionName='0.4.0',icon='$media:mark',label='$string:app_name')))
  mod='entry/src/main/'
  ability=dict(name='EntryAbility',srcEntry='./ets/entryability/EntryAbility.ets',exported=True,launchType='singleton',orientation='auto_rotation_restricted',icon='$media:mark',label='$string:app_name',startWindowIcon='$media:mark',startWindowBackground='$color:launch',skills=[dict(entities=['entity.system.home'],actions=['ohos.want.action.home'])])
  write(mod+'module.json5',dict(module=dict(name='entry',type='entry',mainElement='EntryAbility',deviceTypes=['default' if oh else 'phone','tablet','2in1'],deliveryWithInstall=True,installationFree=False,pages='$profile:main_pages',abilities=[ability],requestPermissions=[dict(name='ohos.permission.VIBRATE')])))

@@ -1,82 +1,6 @@
-import { T, group, mesh, box, ball, ring, cyl, skin, steel, baseShadow } from './graphics.js'
-import { clamp, damp, tau, rand, seeded, mix, grad, surface, disc, rounded } from './common.js'
-export function pottery(e, i) {
-  const g = group(e.root, 0, 0.04)
-  g.rotation.x = 0.236
-  const N = 64,
-    seg = 84,
-    rad = [],
-    shell = skin(['#5ebcba', '#b86949', '#f9e4bb'][i], {
-      pattern: i === 1 ? 5 : 6,
-      grain: [0.13, 0.71, 0.22][i],
-      accent: ['#378a88', '#d47f54', '#6681b5'][i],
-      gloss: [0.77, 0.14, 0.63][i],
-    })
-  for (let j = 0; j <= N; j++) {
-    const t = j / N
-    rad.push(0.42 + 0.269 * Math.sin(t * Math.PI * 1.62) + 0.175 * t * t * t + 0.031 * Math.cos(t * 13))
-  }
-  const a = new T.BufferGeometry(),
-    pos = new Float32Array((N + 1) * (seg + 1) * 3 * 2),
-    ids = []
-  const V = (j, k) => j * (seg + 1) + k,
-    off = (N + 1) * (seg + 1)
-  for (let j = 0; j < N; j++)
-    for (let k = 0; k < seg; k++) {
-      const v = V(j, k),
-        t = V(j + 1, k)
-      ids.push(v, v + 1, t, v + 1, t + 1, t, v + off, t + off, v + 1 + off, v + 1 + off, t + off, t + 1 + off)
-      if (j === N - 1) ids.push(t, t + 1, t + off, t + 1, t + 1 + off, t + off)
-    }
-  a.setIndex(ids)
-  a.setAttribute('position', new T.BufferAttribute(pos, 3))
-  const vase = mesh(g, a, shell)
-  const lip = ring(g, 1, 0.047, shell, 0, 0.814, 0)
-  lip.rotation.x = Math.PI / 2
-  const base = cyl(g, 0.46, 0.072, shell, 0, -0.818)
-  cyl(g, 0.936, 0.14, skin('#aa7956', { pattern: 5, accent: '#dfae78' }), 0, -0.92)
-  cyl(g, 0.801, 0.12, steel(), 0, -1.039)
-  baseShadow(e.root, 2.52, -1.123, 0.47)
-  function update() {
-    for (let j = 0; j <= N; j++)
-      for (let k = 0; k <= seg; k++) {
-        const t = (tau * k) / seg,
-          r = rad[j],
-          y = 1.64 * (j / N - 0.5)
-        for (let z = 0; z < 2; z++) {
-          const id = 3 * (V(j, k) + z * off),
-            u = r - z * 0.073
-          pos[id] = u * Math.sin(t)
-          pos[id + 1] = y
-          pos[id + 2] = u * Math.cos(t)
-        }
-      }
-    a.attributes.position.needsUpdate = true
-    a.computeVertexNormals()
-    a.boundingSphere = null
-    lip.scale.set(rad[N] - 0.032, rad[N] - 0.032, 1.15)
-    base.scale.set(rad[0] / 0.46, 1, rad[0] / 0.46)
-  }
-  update()
-  function sculpt(p) {
-    const x = Math.abs(p.x),
-      y = clamp((p.y + 0.786) / 1.57),
-      r = clamp(x, 0.199, 0.947)
-    for (let k = 0; k <= N; k++) rad[k] = mix(rad[k], r, 0.335 * Math.exp(-((k / N - y) ** 2) / 0.0065))
-    for (let k = 1; k < N; k++) rad[k] = 0.2 * (rad[k - 1] + rad[k + 1]) + 0.6 * rad[k]
-    update()
-    e.sound.play('rub', p.x, 0.89, 0.79)
-  }
-  return {
-    span: 2.81,
-    down: sculpt,
-    move: sculpt,
-    tick(dt) {
-      vase.rotation.y += dt * 0.86
-      e.draw(0.1)
-    },
-  }
-}
+export { wheel as pottery } from './stoneware.js'
+import { implementsFor, windowView } from './wipe.js'
+import { clamp, tau, seeded, mix, grad, surface, disc, rounded } from './common.js'
 function scenic(c, i) {
   const sky = [
     ['#5798d1', '#a7dcec', '#ffe7b5', '#fef1dd'],
@@ -205,6 +129,7 @@ export function scrub(type) {
       b.filter = 'none'
       b.fillStyle = '#f0faffb2'
       b.fillRect(0, 0, 800, 800)
+      windowView(e, i, a, b)
       for (let j = 0; j < 640; j++) {
         const x = rng() * 800,
           y = rng() * 800,
@@ -231,16 +156,29 @@ export function scrub(type) {
       }
     }
     let count = 0,
-      done = false,
-      tool = null
-    const bubbles = []
-    function erase(x, y, quick = false) {
+      done = false
+    const tools = implementsFor(e, type, i)
+    function erase(x, y, px = x, py = y) {
       if (done) return
       const r = fog ? 57 : 76
       b.save()
       b.globalCompositeOperation = 'destination-out'
-      if (paint) b.fillRect(x - 101, y - 42, 202, 84)
-      else {
+      if (paint) {
+        // Hull of the previous and current footprint. A translucent dot-grid
+        // paint or discrete rectangular stamps leave gaps along diagonal moves.
+        const w = x >= px ? 101 : -101,
+          h = y >= py ? 42 : -42
+        b.fillStyle = '#000'
+        b.beginPath()
+        b.moveTo(px - w, py - h)
+        b.lineTo(px + w, py - h)
+        b.lineTo(x + w, y - h)
+        b.lineTo(x + w, y + h)
+        b.lineTo(x - w, y + h)
+        b.lineTo(px - w, py + h)
+        b.closePath()
+        b.fill()
+      } else {
         const g = b.createRadialGradient(x, y, r * 0.76, x, y, r)
         g.addColorStop(0, 'black')
         g.addColorStop(1, 'transparent')
@@ -264,9 +202,6 @@ export function scrub(type) {
             count++
           }
         }
-      if (!quick && !paint && !fog && bubbles.length < 135)
-        for (let k = 0; k < 3; k++)
-          bubbles.push({ x: x + rand(-64, 64), y: y + rand(-46, 46), r: rand(3, 18), age: rand(0.26, 0.78) })
       if (count >= 2425) {
         done = true
         b.clearRect(0, 0, 800, 800)
@@ -279,27 +214,28 @@ export function scrub(type) {
       for (let k = 1; k <= steps; k++) {
         const x = 400 + mix(p.px, p.x, k / steps) * 370,
           y = 400 - mix(p.py, p.y, k / steps) * 370
-        erase(x, y)
-        tool = { x, y }
+        erase(x, y, x - (370 * (p.x - p.px)) / steps, y + (370 * (p.y - p.py)) / steps)
+        tools.touch(p, x, y)
       }
       if (!done) e.sound.play(fog ? 'wipe' : paint ? 'sand' : 'scrub', p.x, 0.63, paint ? 0.78 : 1.07)
       e.hint(
         done
-          ? '清理完成，轻点重玩再来一幅'
+          ? paint
+            ? '上色完成，轻点重玩再来一幅'
+            : '清理完成，轻点重玩再来一幅'
           : (paint ? '上色进度' : '清晰度') + ' ' + Math.round(count * 0.04) + '%',
       )
     }
     const demo = () => {
-      for (let j = 0; j < 95; j++) erase(171 + 4.33 * j, 181 + 3.65 * j + 68 * Math.sin(j * 0.09), true)
+      for (let j = 0; j < 95; j++) erase(171 + 4.33 * j, 181 + 3.65 * j + 68 * Math.sin(j * 0.09))
     }
-    if (paint) for (let k = 0; k <= 13; k++) erase(k * 16, 110, true)
+    if (paint) for (let k = 0; k <= 13; k++) erase(k * 16, 110)
     return {
       span: 2.5,
       down: touch,
       move: touch,
-      up() {
-        tool = null
-      },
+      up: tools.release,
+      state: () => ({ contacts: tools.active(), count, done }),
       thumbnail: demo,
       paint(c, dt) {
         c.scale(1, -1)
@@ -316,47 +252,7 @@ export function scrub(type) {
         c.clip()
         c.drawImage(a.canvas, 0, 0)
         c.drawImage(b.canvas, 0, 0)
-        for (let j = bubbles.length - 1; j >= 0; j--) {
-          const t = bubbles[j]
-          t.age -= dt
-          t.y -= dt * 48
-          if (t.age <= 0) {
-            bubbles.splice(j, 1)
-            continue
-          }
-          c.globalAlpha = clamp(t.age * 3)
-          disc(c, t.x, t.y, t.r, '#ebfbff70')
-          c.strokeStyle = 'white'
-          c.lineWidth = 2
-          c.stroke()
-          disc(c, t.x - t.r * 0.31, t.y - t.r * 0.41, t.r * 0.19, 'white')
-          e.draw(0.1)
-        }
-        c.globalAlpha = 1
-        if (tool && !fog) {
-          const { x, y } = tool
-          if (paint) {
-            c.strokeStyle = '#706f70'
-            c.lineWidth = 13
-            c.beginPath()
-            c.moveTo(x + 86, y)
-            c.lineTo(x + 123, y)
-            c.lineTo(x + 123, y + 88)
-            c.lineTo(x, y + 104)
-            c.lineTo(x, y + 200)
-            c.stroke()
-            c.fillStyle = '#bf7249'
-            rounded(c, x - 19, y + 133, 38, 121, 13)
-            c.fill()
-            c.fillStyle = grad(c, x, y - 39, x, y + 39, '#506681', '#b3dcf6', '#5586aa', '#344467')
-            rounded(c, x - 100, y - 40, 200, 80, 14)
-            c.fill()
-          } else {
-            c.fillStyle = grad(c, x, y - 45, x, y + 45, '#ffe989', '#ffbc33', '#c78423')
-            rounded(c, x - 67, y - 46, 134, 92, 25)
-            c.fill()
-          }
-        }
+        tools.draw(c, dt)
       },
     }
   }

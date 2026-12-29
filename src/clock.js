@@ -1,5 +1,6 @@
 import { T, skin, flat, group, mesh, ball, ring, baseShadow, canvasMat, cord, V } from './graphics.js'
 import { surface, tau, clamp, damp, disc, grad } from './common.js'
+import { Ground } from './ground.js'
 function lathe(root, profile, m, bulge = 0) {
   const pts = new T.SplineCurve(profile.map(([r, y]) => new T.Vector2(r, y))).getPoints(45)
   const g = new T.LatheGeometry(pts, 160),
@@ -14,7 +15,7 @@ function lathe(root, profile, m, bulge = 0) {
   g.computeVertexNormals()
   return mesh(root, g, m)
 }
-function scaleRing(root) {
+function scaleRing(material) {
   const c = surface(3072, 188),
     w = c.canvas.width
   c.clearRect(0, 0, w, 188)
@@ -27,29 +28,40 @@ function scaleRing(root) {
     c.fillRect(x - (i % 5 ? 3 : 5), i % 5 ? 116 : 88, i % 5 ? 6 : 10, i % 5 ? 41 : 69)
     if (i % 5 === 0) c.fillText(String(i), x, 42)
   }
-  const geo = new T.CylinderGeometry(1.014, 1.033, 0.345, 180, 1, true)
-  const o = mesh(root, geo, canvasMat(c), 0, 0.165, 0)
-  o.rotation.y = -Math.PI / 60
-  return o
+  const map = new T.CanvasTexture(c.canvas)
+  map.wrapS = T.RepeatWrapping
+  map.anisotropy = 4
+  material.uniforms.dialInk = { value: map }
+  material.defines = { TOMATO_SCALE: 1 }
 }
 function leaf(p, i) {
-  const geo = new T.PlaneGeometry(1, 1, 10, 22),
+  const geo = new T.PlaneGeometry(1, 1, 22, 33),
     a = geo.attributes.position
+  const uv = new T.BufferAttribute(new Float32Array(a.count * 3), 3)
+  geo.setAttribute('rest', uv)
   const L = [0.59, 0.54, 0.59, 0.67, 0.59, 0.57, 0.65][i]
   for (let k = 0; k < a.count; k++) {
     const u = a.getX(k) * 2,
       t = a.getY(k) + 0.5
-    const width = (0.145 + 0.097 * Math.sin(t * Math.PI)) * (1 - t * t) * (0.9 + 0.2 * Math.sin(t * 18))
+    uv.setXYZ(k, u, t, 1)
+    const width = (0.123 + 0.092 * Math.sin(t * Math.PI)) * (1 - t * t) * (0.94 + 0.06 * Math.sin(t * 22 + i))
     const h =
-      0.754 +
-      0.023 * Math.sin(6 * t + i * 0.48) +
-      Math.pow(t, 3) * (0.016 + (i % 2) * 0.038) -
-      0.07 * t * t +
-      0.044 * (1 - Math.abs(u))
+      0.748 -
+      0.114 * t * t +
+      0.012 * Math.sin(t * 5 + 0.85 * i) +
+      0.011 * Math.cos(12 * t) * t * t +
+      0.025 * (1 - Math.sqrt(u * u + 0.021)) +
+      0.009 * Math.exp(-u * u * 143) +
+      0.059 * (i % 2) * t ** 4 -
+      0.019 * Math.abs(u) * Math.sin(t * Math.PI)
     a.setXYZ(k, u * width + Math.sin(t * 5 + i) * 0.046, h, t * L + 0.014)
   }
   geo.computeVertexNormals()
-  const l = mesh(p, geo, skin(i % 2 ? '#83bb47' : '#669f38', { gloss: 0.22, grain: 0.43 }))
+  const l = mesh(
+    p,
+    geo,
+    skin(i % 2 ? '#69972e' : '#40772d', { accent: '#97c54b', pattern: 16, gloss: 0.321, grain: 0.186 }),
+  )
   l.rotation.y = (i * tau) / 7 + 0.18
   return l
 }
@@ -61,12 +73,11 @@ export function Clock(e, timer, onAdjust) {
     lastMinute = -1
   const current = () => timer.remaining / 60000
   if (e.renderer) {
-    const shadow = baseShadow(e.root, 2.22, -0.831, 0.415)
     const root = group(e.root, 0, -0.028, 0)
     root.rotation.x = 0.234
     const top = group(root)
-    const red = skin('#ed3428', { gloss: 0.56, grain: 0.18, accent: '#fe4938', pattern: 7 })
-    const red2 = skin('#e93226', { gloss: 0.45, grain: 0.18, accent: '#ff5842', pattern: 7 })
+    const red = skin('#cc211b', { gloss: 0.594, grain: 0.137, accent: '#fc3e2f', pattern: 7 })
+    const red2 = skin('#bc2115', { gloss: 0.477, grain: 0.146, accent: '#ff4434', pattern: 7 })
     lathe(
       top,
       [
@@ -106,7 +117,7 @@ export function Clock(e, timer, onAdjust) {
     mark.lineTo(-0.06, -0.181)
     mark.lineTo(0.06, -0.181)
     mesh(root, new T.ShapeGeometry(mark), flat('#fff6df'), 0, 0, 1.029)
-    const dial = scaleRing(top)
+    scaleRing(red)
     for (let i = 0; i < 7; i++) leaf(top, i)
     ball(top, 0.184, 0.09, 0.18, skin('#58912f'), 0, 0.755, 0)
     cord(
@@ -122,10 +133,13 @@ export function Clock(e, timer, onAdjust) {
       24,
     )
     ball(top, 0.06, 0.041, 0.062, skin('#83b448'), -0.079, 0.968, -0.046)
-    var animate = (dt) => {
+    const floor = new Ground(e, root, -0.809, 0.22)
+    let needsRest = false
+    var animate = () => {
       top.rotation.y = r
       root.rotation.z = tilt
-      shadow.scale.x = 1 + Math.abs(tilt) * 0.15
+      if (Math.abs(tilt) > 0.002 || needsRest) floor.refresh()
+      needsRest = Math.abs(tilt) > 0.002
     }
   }
   function change(p) {

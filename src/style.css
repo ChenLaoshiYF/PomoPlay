@@ -1285,6 +1285,118 @@ summary {
   color: #6d564a;
   cursor: pointer;
 }
+/* A single raised control layer. The centre diffuses the scene, and
+   the narrow bevel has opposed highlights along its radius. */
+#scene #modes.lens,
+#scene .pocket.lens {
+  position: relative;
+}
+#scene #modes.lens {
+  display: inline-grid;
+  grid-template-columns: repeat(3, 1fr);
+}
+#scene #modes.lens,
+#scene .pocket.lens,
+#scene #quickOps.lens {
+  background: #fffdf4;
+  color: #382d26;
+  box-shadow:
+    0 7px 18px -6px #38200d38,
+    0 1px 3px #391c1222,
+    inset 0 -1px 2px #61320f23,
+    inset 0 1px 1px #fffe;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  #scene #modes.lens:not(.solidLens),
+  #scene .pocket.lens:not(.solidLens),
+  #scene #quickOps.lens:not(.solidLens) {
+    background:
+      radial-gradient(66px 55px at var(--light-x, 22%) var(--light-y, 0px), #ffffff90, transparent),
+      linear-gradient(164deg, #fffff3e8, #fffaf3d8 66%, #fff8eff0);
+    -webkit-backdrop-filter: saturate(145%) blur(10px);
+    backdrop-filter: saturate(145%) blur(10px);
+  }
+  .lens:not(.solidLens)::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow:
+      inset 1.5px 1.5px 1px -0.5px white,
+      inset -1.5px -1px 1px -0.5px #ffffffe0,
+      inset 0 -3px 5px #8557241c,
+      inset 0 3px 5px #fffa;
+    pointer-events: none;
+  }
+}
+#scene .lens button {
+  position: relative;
+  z-index: 1;
+  transition:
+    transform 210ms cubic-bezier(0.16, 1.5, 0.3, 1),
+    background-color 120ms;
+}
+#scene #modes.lens button {
+  color: #533f35;
+  background: transparent;
+  box-shadow: none;
+}
+#scene #modes.lens .on,
+#scene .lens #miniPlay {
+  color: #9c2b19;
+}
+#modes.lens::after {
+  content: '';
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  width: calc((100% - 8px) / 3);
+  background: linear-gradient(#fff, #fffaf1);
+  box-shadow:
+    inset 0 1px 1px white,
+    0 1px 5px #5c381431,
+    0 0 0 0.5px #60381010;
+  border-radius: inherit;
+  transform: translateX(calc(var(--phase, 0) * 100%));
+  transition: transform 240ms cubic-bezier(0.23, 0.92, 0.3, 1.08);
+  pointer-events: none;
+}
+@media (hover: hover) {
+  #scene #modes.lens button:not(.on):hover {
+    background-color: #ffffff75;
+  }
+}
+#scene .lens button:enabled:active {
+  transform: scale(0.93);
+  transition-duration: 55ms;
+}
+#scene .lens button:focus-visible {
+  outline: 2px solid #26576d;
+  outline-offset: -3px;
+}
+#scene .stillLens button,
+#scene #modes.stillLens::after {
+  transition: none;
+}
+#scene .stillLens button:enabled:active {
+  transform: none;
+  background: #67462119;
+}
+@media (forced-colors: active) {
+  #scene #modes.lens::after {
+    display: none;
+  }
+  #scene #modes.lens .on {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+  #scene #modes.lens button:focus-visible {
+    outline: 3px dashed ButtonText;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   * {
     transition: none !important;

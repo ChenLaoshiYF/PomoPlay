@@ -2,8 +2,8 @@ import { T, mesh, V } from '../graphics.js'
 import { clamp, tau } from '../common.js'
 // Continuous strands thinner than a voxel are reconstructed from the actual
 // stretched particle bonds. The end caps live inside the bulk isosurface.
-const sides = 9,
-  rings = 15,
+const sides = 12,
+  rings = 21,
   cap = 72
 const offsets = Array.from({ length: sides }, (_, j) => [
   Math.cos((tau * j) / sides),
@@ -42,6 +42,7 @@ export class DrawnGel {
     ])
       g.setAttribute(k, new T.InterleavedBufferAttribute(buffer, 3, j))
     this.mesh = mesh(parent, g, look.shader(0, c, 'body'))
+    this.mesh.layers.enable(1)
     this.mesh.visible = false
     this.mesh.frustumCulled = false
     this.mids = new Float32Array(cap * 3)
@@ -147,7 +148,8 @@ export class DrawnGel {
           tangent.normalize()
           back.crossVectors(tangent, side).normalize()
           const bead = 0.32 * Math.exp(-((u - 0.39 - 0.24 * seed) ** 2) * 112)
-          const r = radius * (0.83 + bead) + (1 - h) ** 3 * 0.043
+          const r =
+            (l === 0 || l === rings - 1 ? 0 : 1) * (radius * (0.775 + bead * 0.84) + (1 - h) ** 3 * 0.045)
           const slope = clamp((0.516 * (1 - h) ** 2 * (1 - 2 * u)) / length, -1.6, 1.6)
           for (const [x, y] of offsets) {
             normal.copy(side).multiplyScalar(x).addScaledVector(back, y)
@@ -190,9 +192,11 @@ export class DrawnGel {
           tangent.z -= (4 - 8 * u) * sag
           tangent.normalize()
           back.crossVectors(tangent, side).normalize()
-          const r = radius * (1 + 0.136 * Math.cos(u * 11.56 + length * 1.93)) + (1 - h) ** 2 * 0.163 * neck
+          const r =
+            (l === 0 || l === rings - 1 ? 0 : 1) *
+            (radius * (0.814 + 0.138 * Math.cos(u * 9.56 + length * 1.91)) + (1 - h) ** 2 * 0.115 * neck)
           const slope = clamp((1.21 * (1 - h) * (1 - 2 * u)) / length, -1.1, 1.1)
-          const width = 1 + 0.581 * h,
+          const width = 1 + 0.623 * h,
             twist = 1.41 * u
           for (const [x, y] of offsets) {
             const nx = x * Math.cos(twist) - y * Math.sin(twist),

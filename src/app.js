@@ -32,6 +32,7 @@ import { Workshop } from './studio/panel.js'
 import { recipes } from './studio/formulas.js'
 import { studio, core, ready } from './studio/work.js'
 import { Clock } from './clock.js'
+import { mountLenses } from './lens.js'
 import { toys } from './catalog.js'
 import notices from '../THIRD_PARTY_NOTICES.txt'
 import { logo } from './logo.js'
@@ -110,6 +111,7 @@ function refresh(reset = false) {
     if (!chosen) stage.draw(0.15)
   }
   if (!reset) return
+  $('modes').style.setProperty('--phase', s.mode)
   all('#modes button').forEach((b, i) => {
     b.classList.toggle('on', s.mode === i)
     b.setAttribute('aria-pressed', s.mode === i)
@@ -251,7 +253,7 @@ function settings() {
       range('speed', '恢复速度', 60, 150) +
       '<p>轻点番茄钟的时间可以改分钟数。键盘空格控制计时，R 重玩，F 进入沉浸，Esc 返回。手机振动取决于系统和硬件。</p><p>当前渲染方式为' +
       (stage.renderer ? 'WebGL 3D' : '软件渲染，画质简化') +
-      '。偏好和进度仅保存在本机。应用关闭或被系统挂起时，返回后会校正计时，期间可能听不到提示音。</p><details><summary>番茄小憩 0.3.0 · 第三方许可</summary><pre id="credits"></pre></details><button class="primary" id="done">完成</button>',
+      '。偏好和进度仅保存在本机。应用关闭或被系统挂起时，返回后会校正计时，期间可能听不到提示音。</p><details><summary>番茄小憩 0.4.0 · 第三方许可</summary><pre id="credits"></pre></details><button class="primary" id="done">完成</button>',
   )
   $('credits').textContent = notices
   $('level').value = prefs.volume * 100
@@ -268,7 +270,10 @@ function settings() {
       prefs[k] = i.type === 'checkbox' ? i.checked : +i.value / (k === 'quality' ? 1 : 100)
       if (k === 'vibrate') sound.buzz(2)
       if (k === 'quality') stage.resize()
-      if (k === 'gentle' || k === 'quality') world.land.refresh()
+      if (k === 'gentle' || k === 'quality') {
+        updateLenses()
+        world.land.refresh()
+      }
       save()
     }
   $('done').onclick = close
@@ -359,8 +364,13 @@ function shelf(v) {
   else stage.draw(0.5)
 }
 function focus(v) {
-  app.classList.toggle('focus', !!chosen && v)
+  const active = !!chosen && v
+  const changed = app.classList.contains('focus') !== active
+  app.classList.toggle('focus', active)
   stage.resize()
+  // A rapid toy switch can return to exactly the previous viewport size.
+  // ResizeObserver then coalesces the intermediate change into no notification.
+  if (changed) world?.land.resize()
 }
 function open(t, recipeId, opts, bodyData) {
   world?.close()
@@ -505,6 +515,7 @@ const bench = Workshop({
   focus,
 })
 world = Environment({ prefs, stage, scene, app, sound, timer, save, toast, bench, toggle, focus, shelf })
+const updateLenses = mountLenses(scene, stage, prefs)
 document.addEventListener('pointerdown', () => sound.wake(), { capture: true, passive: true })
 document.addEventListener(
   'touchend',

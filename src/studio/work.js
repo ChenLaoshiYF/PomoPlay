@@ -222,7 +222,7 @@ class Bench {
         0.69,
         friction[this.c.gel] || 0.96,
       )
-      s.buzz(1)
+      s.buzz(p.pen && p.pressure > 0.68 ? 2 : 1, 'soft')
     }
     w.freq = 0
     if (item === 'air') {
@@ -396,13 +396,22 @@ class Bench {
     const touchDt = Math.min(0.384, Math.max(dt, elapsed - w.age))
     w.age += touchDt
     w.freq -= touchDt
-    w.impulse *= 0.827
+    w.impulse *= Math.exp(-11.4 * touchDt)
+    w.wide = p.contactWidth || 1
     const age = w.age,
       move = tip.distanceTo(a)
     const press =
       (p.pen ? clamp(0.17 + p.pressure) : 0.22 + 0.78 * (1 - Math.exp(-age * 6.9))) * this.e.prefs.softness
-    const ksize = 0.642 + this.c.scoop * 0.704
-    const dist = tip.distanceTo(old)
+    const size = ['auto', 'stretch', 'peel'].includes(act) ? clamp(p.contactWidth || 1, 0.728, 1.425) : 1
+    const ksize = (0.642 + this.c.scoop * 0.704) * size
+    const dist = Math.hypot(p.x - (w.lastX ?? p.x), p.y - (w.lastY ?? p.y)) / this.spin.scale.x
+    w.lastX = p.x
+    w.lastY = p.y
+    const atHeight = (z) => {
+      tip = this.pose(p.x, p.y, z)
+      tip.x = clamp(tip.x, -1.89, 1.89)
+      tip.y = clamp(tip.y, -1.89, 1.89)
+    }
     let direction = V(tip.x - old.x, tip.y - old.y, 0)
     if (direction.length() > 0.006) w.v.lerp(direction.normalize(), 0.749).normalize()
     const dir = w.v,
@@ -482,7 +491,7 @@ class Bench {
     const z = front < 0 ? 0.042 : b.p[front * 20 + 2] + 0.055
     if (w.carried) {
       const node = w.carried
-      tip.z = clamp(a.z + 0.214 + 0.252 * Math.sin(Math.min(1.27, move)), 0.22, 2.15)
+      atHeight(clamp(a.z + 0.214 + 0.252 * Math.sin(Math.min(1.27, move)), 0.22, 2.15))
       node.pos.lerp(tip, 0.56)
       node.quat
         .copy(w.startRot)
@@ -496,7 +505,7 @@ class Bench {
       angle = 0
     } else if (act === 'stretch' || (act === 'auto' && move > 0.116)) {
       const lift = act === 'stretch' ? 0.713 : 0.23
-      tip.z = clamp(a.z + lift * (1 - Math.exp(-age * 8)) + move * 0.14, 0.18, 2.114)
+      atHeight(clamp(a.z + lift * (1 - Math.exp(-age * 8)) + move * 0.14, 0.18, 2.114))
       use(
         act === 'stretch' ? 10 : 1,
         (act === 'stretch' ? 0.231 : 0.412) * ksize,
@@ -505,10 +514,10 @@ class Bench {
       )
       show.copy(tip).addScaledVector(vertical, 0.051)
     } else if (act === 'auto' || act === 'peel') {
-      tip.z = Math.max(0.148, a.z - 0.481 * press)
+      atHeight(Math.max(0.148, a.z - 0.451 * press))
       use(3, 0.231 * ksize, press, tip)
       show.copy(tip)
-      show.z = Math.max(z, tip.z) + 0.018
+      show = this.pose(p.x, p.y, Math.max(z, tip.z) + 0.018)
     } else if (act === 'squeeze') {
       const sep = clamp(0.69 - 0.532 * press - 0.203 * (p.y - p.oy), 0.094, 0.735)
       for (const [idx, sign] of [-1, 1].entries()) {
@@ -531,7 +540,7 @@ class Bench {
         if (w.impulse < 0.138 && Math.floor(age / 0.349) > w.seq) {
           w.seq++
           s.play('thud', p.x, 0.49)
-          s.buzz(2)
+          s.buzz(2, 'soft')
         }
       }
     } else if (act === 'knife') {

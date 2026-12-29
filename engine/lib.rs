@@ -110,6 +110,7 @@ pub extern "C" fn addr(m: &mut Model, field: u32) -> usize {
         8 => m.surf.nv,
         9 => m.surf.ni,
         10 => m.body.fibres.as_ptr() as usize,
+        11 => m.surf.reference.as_ptr() as usize,
         _ => 0,
     }
 }

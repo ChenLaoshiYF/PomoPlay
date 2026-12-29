@@ -26,6 +26,7 @@ const DT: f32 = 1. / 90.;
 struct Pair {
     a: u16,
     b: u16,
+    radius: f32,
 }
 #[derive(Clone, Copy, Default)]
 struct Bond {
@@ -67,11 +68,11 @@ pub struct Medium {
     velocity_diff: Vec<V>,
     colors: Vec<V>,
     rho: Vec<f32>,
-    normal: Vec<V>,
     cells: Vec<i32>,
     ptr: Vec<i32>,
     pairs: Vec<Pair>,
     np: usize,
+    ranges: Vec<usize>,
     bonds: Vec<Bond>,
     nb: usize,
     grips: Vec<Hold>,
@@ -93,11 +94,11 @@ impl Medium {
             velocity_diff: vec![V::ZERO; max],
             colors: vec![V::ZERO; max],
             rho: vec![0.; max],
-            normal: vec![V::ZERO; max],
             cells: vec![-1; CELLS],
             ptr: vec![-1; max],
             pairs: vec![Pair::default(); max * 38],
             np: 0,
+            ranges: vec![0; max + 1],
             bonds: vec![Bond::default(); max * 6],
             nb: 0,
             grips: vec![Hold::default(); max * MAX_CONTACTS],
@@ -137,6 +138,7 @@ impl Medium {
                                 self.pairs[self.np] = Pair {
                                     a: i as u16,
                                     b: k as u16,
+                                    radius: 0.,
                                 };
                                 self.np += 1;
                             }
@@ -145,6 +147,9 @@ impl Medium {
                     }
                 }
             }
+            // Each group contains only earlier particles (j < i). The first
+            // accumulator written for i can therefore start directly at zero.
+            self.ranges[i + 1] = self.np;
             self.ptr[i] = self.cells[id];
             self.cells[id] = i as i32;
         }
@@ -420,41 +425,48 @@ impl Medium {
     fn solve(&mut self, iteration: usize) {
         let d = self.settings[0];
         let h = d * 1.74;
-        self.rho[..self.n].fill(0.);
-        self.shift[..self.n].fill(V::ZERO);
-        for q in &self.pairs[..self.np] {
-            let i = q.a as usize;
-            let j = q.b as usize;
-            let r = (self.p[i].x - self.p[j].x).norm();
-            let f = (1. - r / h).max(0.);
-            self.rho[i] += f * f;
-            self.rho[j] += f * f;
+        // Positions are fixed across the density and pressure passes.
+        for i in 0..self.n {
+            let x = self.p[i].x;
+            let mut density = 0.;
+            for q in &mut self.pairs[self.ranges[i]..self.ranges[i + 1]] {
+                let j = q.b as usize;
+                let r = (x - self.p[j].x).norm();
+                q.radius = r;
+                let f = (1. - r / h).max(0.);
+                density += f * f;
+                self.rho[j] += f * f;
+            }
+            self.rho[i] = density;
         }
         let cohesion = self.settings[5];
         let bulk = self.settings[9];
-        for q in &self.pairs[..self.np] {
-            let i = q.a as usize;
-            let j = q.b as usize;
+        for i in 0..self.n {
             let a = &self.p[i];
-            let b = &self.p[j];
-            let delta = b.x - a.x;
-            let r = delta.norm().max(0.00001);
-            if r >= h {
-                continue;
+            let mut total = V::ZERO;
+            for q in &self.pairs[self.ranges[i]..self.ranges[i + 1]] {
+                let j = q.b as usize;
+                let b = &self.p[j];
+                let delta = b.x - a.x;
+                let r = q.radius.max(0.00001);
+                if r >= h {
+                    continue;
+                }
+                let f = 1. - r / h;
+                let dist = d * (0.5 * (a.size + b.size) + 0.09 * (a.foam + b.foam));
+                let repulsion = (dist - r).max(0.) * 0.216;
+                let excess = (self.rho[i] + self.rho[j]) * 0.5 - 2.23;
+                let pressure = excess.clamp(-0.081, 1.53) * f * bulk * d;
+                let adhesion = if a.stamp.max(b.stamp) > 0. || r < dist * 0.93 {
+                    0.
+                } else {
+                    cohesion * f * d * (1. - 0.55 * (a.filling + b.filling) * 0.5)
+                };
+                let correction = delta * ((pressure + repulsion - adhesion) / r);
+                total -= correction;
+                self.shift[j] += correction;
             }
-            let f = 1. - r / h;
-            let dist = d * (0.5 * (a.size + b.size) + 0.09 * (a.foam + b.foam));
-            let repulsion = (dist - r).max(0.) * 0.216;
-            let excess = (self.rho[i] + self.rho[j]) * 0.5 - 2.23;
-            let pressure = excess.clamp(-0.081, 1.53) * f * bulk * d;
-            let adhesion = if a.stamp.max(b.stamp) > 0. || r < dist * 0.93 {
-                0.
-            } else {
-                cohesion * f * d * (1. - 0.55 * (a.filling + b.filling) * 0.5)
-            };
-            let correction = delta * ((pressure + repulsion - adhesion) / r);
-            self.shift[i] -= correction;
-            self.shift[j] += correction;
+            self.shift[i] = total;
         }
         if iteration == 0 {
             self.bonds()
@@ -496,9 +508,6 @@ impl Medium {
         }
         self.solve(0);
         self.solve(1);
-        self.velocity_diff[..n].fill(V::ZERO);
-        self.colors[..n].fill(V::ZERO);
-        self.normal[..n].fill(V::ZERO);
         for i in 0..n {
             let a = &mut self.p[i];
             let mut speed = (a.x - self.old[i]) * (1. / DT);
@@ -517,29 +526,32 @@ impl Medium {
         }
         let h = self.settings[0] * 1.77;
         let mix = self.settings[7];
-        for q in &self.pairs[..self.np] {
-            let i = q.a as usize;
-            let j = q.b as usize;
+        for i in 0..n {
             let a = &self.p[i];
-            let b = &self.p[j];
-            let dv = b.velocity - a.velocity;
-            let dr = b.x - a.x;
-            let r = dr.norm().max(0.0001);
-            let w = (1. - r / h).max(0.);
-            let w2 = w * w;
-            let qv = dv * (viscosity * w2 * (1. - 0.31 * (a.filling + b.filling)));
-            self.velocity_diff[i] += qv;
-            self.velocity_diff[j] -= qv;
-            let shear = dv.norm().min(2.);
-            let k = (mix * w2 * (shear - 0.07).max(0.) * (a.worked + b.worked + 0.07)).min(0.024);
-            let dc = (b.color - a.color) * k;
-            self.colors[i] += dc;
-            self.colors[j] -= dc;
-            let gradient = dr * (w2 / r);
-            self.normal[i] -= gradient;
-            self.normal[j] += gradient;
-            self.stats[5] += k;
-            self.stats[6] += shear * w2;
+            let mut difference = V::ZERO;
+            let mut tint = V::ZERO;
+            for q in &self.pairs[self.ranges[i]..self.ranges[i + 1]] {
+                let j = q.b as usize;
+                let b = &self.p[j];
+                let dv = b.velocity - a.velocity;
+                let dr = b.x - a.x;
+                let r = dr.norm().max(0.0001);
+                let w = (1. - r / h).max(0.);
+                let w2 = w * w;
+                let qv = dv * (viscosity * w2 * (1. - 0.31 * (a.filling + b.filling)));
+                difference += qv;
+                self.velocity_diff[j] -= qv;
+                let shear = dv.norm().min(2.);
+                let k =
+                    (mix * w2 * (shear - 0.07).max(0.) * (a.worked + b.worked + 0.07)).min(0.024);
+                let dc = (b.color - a.color) * k;
+                tint += dc;
+                self.colors[j] -= dc;
+                self.stats[5] += k;
+                self.stats[6] += shear * w2;
+            }
+            self.velocity_diff[i] = difference;
+            self.colors[i] = tint;
         }
         for i in 0..n {
             let a = &mut self.p[i];

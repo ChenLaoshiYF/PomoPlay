@@ -1,5 +1,6 @@
 import {
   T,
+  color,
   skin,
   flat,
   group,
@@ -10,10 +11,11 @@ import {
   canvasMat,
   cord,
   V,
-  box,
   shadow,
 } from './graphics.js'
 import { tau, clamp, seeded, rand, damp, disc, grad } from './common.js'
+import { Ground } from './ground.js'
+import { WaxCoating } from './wax.js'
 import { Lattice } from './lattice.js'
 const spec = {
   cat: ['mochi', 'jelly', 'foam'],
@@ -55,6 +57,42 @@ const colors = {
     ['#a990ee', '#b1def5'],
   ],
 }
+// Lathe and sphere geometries have unshared vertices on the UV seam.
+function weldNormals(g) {
+  const p = g.attributes.position,
+    n = g.attributes.normal
+  if (!g.index || p.count < 96) return null
+  const map = new Map(),
+    groups = []
+  for (let i = 0; i < p.count; i++) {
+    const key =
+      (Math.round(p.getX(i) * 4096) + 8192) * 268435456 +
+      (Math.round(p.getY(i) * 4096) + 8192) * 16384 +
+      Math.round(p.getZ(i) * 4096)
+    const ids = map.get(key)
+    if (!ids) map.set(key, [i])
+    else {
+      if (ids.length === 1) groups.push(ids)
+      ids.push(i)
+    }
+  }
+  if (!groups.length) return null
+  return () => {
+    for (const group of groups) {
+      let x = 0,
+        y = 0,
+        z = 0
+      for (const i of group) {
+        x += n.getX(i)
+        y += n.getY(i)
+        z += n.getZ(i)
+      }
+      const inv = 1 / (Math.hypot(x, y, z) || 1)
+      for (const i of group) n.setXYZ(i, x * inv, y * inv, z * inv)
+    }
+    n.needsUpdate = true
+  }
+}
 function modify(o, fn) {
   const a = o.geometry.attributes.position
   for (let i = 0; i < a.count; i++) a.setXYZ(i, ...fn(a.getX(i), a.getY(i), a.getZ(i)))
@@ -80,7 +118,7 @@ function face(p, z, eyes = 0.277, base = -0.015) {
   }
   ball(p, 0.035, 0.022, 0.016, skin('#8d4d47'), 0, base + 0.012, z + 0.04, 16)
 }
-function cat(p, a, b, i) {
+function cat(p, a, b, i, printed) {
   const m = skin(a, { accent: b, pattern: 1, gloss: [0.21, 0.51, 0.06][i], grain: [0.39, 0.15, 0.85][i] })
   const primary = modify(ball(p, 1, 1, 1, m, 0, 0, 0, 108), (x, y, z) => {
     const t = Math.max(0, y) * Math.exp(-((Math.abs(x) - 0.624) ** 2) / 0.031 - (z * z) / 0.06)
@@ -105,23 +143,25 @@ function cat(p, a, b, i) {
     )
     ear.rotation.z = -s * 0.39
     modify(ear, (x, y, z) => [x * (1 - y * 2.8), y, z])
-    for (let i = 0; i < 2; i++) {
-      const y = -0.081 + i * 0.079
-      cord(
-        p,
-        [
-          [s * 0.563, y, 0.627],
-          [s * 0.629, y + 0.012, 0.601],
-          [s * 0.701, y + 0.024, 0.567],
-        ],
-        0.0105,
-        skin('#bb6550', { gloss: 0 }),
-        12,
-      )
-    }
+    if (!printed)
+      for (let i = 0; i < 2; i++) {
+        const y = -0.081 + i * 0.079
+        cord(
+          p,
+          [
+            [s * 0.563, y, 0.627],
+            [s * 0.629, y + 0.012, 0.601],
+            [s * 0.701, y + 0.024, 0.567],
+          ],
+          0.0105,
+          skin('#bb6550', { gloss: 0 }),
+          12,
+        )
+      }
     const foot = ball(p, 0.199, 0.109, 0.17, skin(a, { grain: 0.3 }), s * 0.415, -0.636, 0.338, 28)
     foot.rotation.z = s * 0.15
   }
+  if (printed) return primary
   face(p, 0.708, 0.302, -0.038)
   for (const j of [-1, 0, 1]) {
     const y = 0.462 + 0.038 * Math.abs(j)
@@ -156,7 +196,7 @@ function paw(p, a, b, i) {
   modify(bean, (x, y, z) => [x * (1 - y * 0.59), y + Math.cos(x * 8) * 0.089 - x * x * 0.036, z])
   return primary
 }
-function pudding(p, a, b) {
+function pudding(p, a, b, i, printed) {
   const lathe = (profile, m) => {
     const pts = new T.SplineCurve(profile.map((v) => new T.Vector2(...v))).getPoints(45)
     return modify(mesh(p, new T.LatheGeometry(pts, 145), m), (x, y, z) => {
@@ -170,27 +210,32 @@ function pudding(p, a, b) {
       [0.849, -0.75],
       [0.99, -0.655],
       [0.96, -0.434],
-      [0.75, 0.368],
-      [0.667, 0.486],
-      [0.001, 0.488],
+      [0.792, 0.211],
+      [0.753, 0.363],
+      [0.725, 0.461],
+      [0.694, 0.497],
+      [0.637, 0.519],
+      [0.392, 0.529],
+      [0.18, 0.532],
+      [0.001, 0.53],
     ],
-    skin(a, { gloss: 0.69, gel: 0.58, accent: '#fff1bd', pattern: 7 }),
+    skin(a, { gloss: 0.553, gel: 0.54, grain: 0.067, accent: '#fff1bd', pattern: 7 }),
   )
-  const glaze = lathe(
-    [
-      [0.724, 0.391],
-      [0.705, 0.48],
-      [0.616, 0.526],
-      [0.31, 0.531],
-      [0.001, 0.527],
-    ],
-    skin(b, { gloss: 0.82, gel: 0.2 }),
-  )
-  modify(glaze, (x, y, z) => [
-    x,
-    y - Math.max(0, 0.462 - y) * Math.pow(0.5 + 0.5 * Math.sin(9 * Math.atan2(x, z)), 5) * 1.65,
-    z,
-  ])
+  // The glaze is a coating of the same fluted surface. Project it in
+  // mould space so it can't detach or clip while the custard wobbles.
+  if (printed) body.material.uniforms.topping = { value: color(b) }
+  else
+    lathe(
+      [
+        [0.747, 0.403],
+        [0.732, 0.482],
+        [0.688, 0.514],
+        [0.6, 0.532],
+        [0.306, 0.538],
+        [0.001, 0.537],
+      ],
+      skin(b, { gloss: 0.82, gel: 0.18 }),
+    )
   ball(p, 0.194, 0.187, 0.186, skin('#c92532', { gloss: 0.88, gel: 0.36 }), 0.061, 0.699, 0.03)
   cord(
     p,
@@ -213,7 +258,7 @@ function slime(p, a, b, i) {
       1.084,
       0.846,
       0.62,
-      skin(a, { accent: b, pattern: 2, gloss: 0.81, gel: 0.65, grain: 0.075 }),
+      skin(a, { accent: b, pattern: 2, gloss: 0.837, gel: 0.694, grain: 0.068 }),
       0,
       0,
       0,
@@ -238,33 +283,53 @@ function slime(p, a, b, i) {
   }
   return body
 }
-function toast(p, a, b, i) {
+// Keep a uniform grid over the bread face. A bevel-only primitive fills
+// its whole centre with two triangles, so it cannot take a fingerprint.
+function loaf(parent, width, height, depth, radius, material, x, y, z, n) {
+  const g = new T.BoxGeometry(width, height, depth, n, n, Math.max(6, Math.round((n * depth) / width)))
+  const core = V(width, height, depth).multiplyScalar(0.5).subScalar(radius)
+  const low = core.clone().negate(),
+    a = V(),
+    q = V()
+  const p = g.attributes.position
+  for (let i = 0; i < p.count; i++) {
+    a.fromBufferAttribute(p, i)
+    q.copy(a).clamp(low, core)
+    a.sub(q).setLength(radius).add(q)
+    p.setXYZ(i, a.x, a.y, a.z)
+  }
+  g.computeVertexNormals()
+  return mesh(parent, g, material, x, y, z)
+}
+function toast(p, a, b, i, printed) {
   const m = skin(a, { accent: b, pattern: 4, grain: 1, gloss: 0.034 })
   const mod = (x, y, z) => [
     x * (1 + 0.133 * Math.exp(-((y - 0.515) ** 2) / 0.055)),
     y + Math.max(0, y - 0.4) * Math.cos(x * 4.9) * 0.26,
     z + 0.022 * Math.cos(x * 5 + y) * Math.cos(y * 3.4),
   ]
-  const body = modify(box(p, 1.69, 1.64, 0.648, 0.216, m, 0, -0.018, 0, 18), mod)
+  const body = modify(loaf(p, 1.69, 1.64, 0.648, 0.216, m, 0, -0.018, 0, 62), mod)
   const rim = modify(
-    box(p, 1.8, 1.725, 0.51, 0.219, skin(b, { grain: 0.92, gloss: 0.055 }), 0, -0.018, -0.084, 16),
+    loaf(p, 1.8, 1.725, 0.51, 0.219, skin(b, { grain: 0.92, gloss: 0.055 }), 0, -0.018, -0.084, 40),
     mod,
   )
-  for (const s of [-1, 1]) {
-    ball(p, 0.111, 0.057, 0.027, skin('#f59577'), 0.448 * s, -0.15, 0.325, 20)
-    ball(p, 0.053, 0.07, 0.027, skin('#472929'), 0.3 * s, -0.025, 0.344, 16)
+  if (!printed) {
+    for (const s of [-1, 1]) {
+      ball(p, 0.111, 0.057, 0.027, skin('#f59577'), 0.448 * s, -0.15, 0.325, 20)
+      ball(p, 0.053, 0.07, 0.027, skin('#472929'), 0.3 * s, -0.025, 0.344, 16)
+    }
+    cord(
+      p,
+      [
+        [-0.095, -0.093, 0.355],
+        [0, -0.153, 0.36],
+        [0.095, -0.093, 0.355],
+      ],
+      0.014,
+      skin('#613a28'),
+    )
   }
-  cord(
-    p,
-    [
-      [-0.095, -0.093, 0.355],
-      [0, -0.153, 0.36],
-      [0.095, -0.093, 0.355],
-    ],
-    0.014,
-    skin('#613a28'),
-  )
-  box(p, 0.436, 0.277, 0.115, 0.046, skin('#ffd349', { gloss: 0.55 }), 0.075, 0.392, 0.376, 5).rotation.z =
+  loaf(p, 0.436, 0.277, 0.115, 0.046, skin('#ffd349', { gloss: 0.55 }), 0.075, 0.392, 0.376, 14).rotation.z =
     -0.24
   p.rotation.set(0.094, -0.21, -0.115)
   return body
@@ -283,52 +348,6 @@ function shell(p, a, b) {
   )
   return body
 }
-function crust(e, color) {
-  const points = [],
-    bins = [],
-    rng = seeded(329),
-    m = skin(color, { gloss: 0.29, grain: 0.31, accent: '#fff8ef', pattern: 7 })
-  const count = 64
-  for (let j = 0; j < count; j++) {
-    const t = j * 2.39996,
-      z = 1 - (2 * (j + 0.5)) / count,
-      r = Math.sqrt(1 - z * z)
-    points.push(V(r * Math.sin(t) + rng() * 0.102, r * Math.cos(t) + rng() * 0.102, z).normalize())
-    bins.push([])
-  }
-  const sphere = new T.IcosahedronGeometry(0.963, 18),
-    at = sphere.attributes.position
-  const v = V()
-  for (let i = 0; i < at.count; i += 3) {
-    v.fromBufferAttribute(at, i)
-    let best = 0,
-      d = -2
-    for (let j = 0; j < count; j++) {
-      const proj = points[j].dot(v)
-      if (proj > d) {
-        d = proj
-        best = j
-      }
-    }
-    for (let j = i; j < i + 3; j++) bins[best].push(at.getX(j), at.getY(j), at.getZ(j))
-  }
-  sphere.dispose()
-  return bins.map((bin, j) => {
-    const g = new T.BufferGeometry(),
-      c = points[j].clone().multiplyScalar(0.94)
-    const pos = Float32Array.from(bin)
-    for (let i = 0; i < pos.length; i += 3) {
-      pos[i] = (pos[i] - c.x) * 0.993
-      pos[i + 1] = (pos[i + 1] - c.y) * 0.993
-      pos[i + 2] = (pos[i + 2] - c.z) * 0.993
-    }
-    g.setAttribute('position', new T.BufferAttribute(pos, 3))
-    g.setAttribute('normal', new T.Float32BufferAttribute(bin, 3))
-    const o = mesh(e.root, g, m)
-    o.position.copy(c)
-    return { o, c, v: V(), damage: 0, flying: false }
-  })
-}
 export function soft(kind) {
   return (e, i = 0) => {
     e.sound.prime(3)
@@ -336,23 +355,30 @@ export function soft(kind) {
     const m = spec[kind][i],
       s = e.sound,
       l = new Lattice(m),
-      base = baseShadow(
-        e.root,
-        kind === 'paw' ? 2.05 : 2.42,
-        kind === 'shell'
-          ? -0.974
-          : kind === 'slime'
-            ? -0.874
-            : kind === 'toast'
-              ? -0.984
-              : kind === 'paw'
-                ? -0.917
-                : -0.791,
-        0.465,
-      )
+      base = e.rig
+        ? null
+        : baseShadow(
+            e.root,
+            kind === 'paw' ? 2.05 : 2.42,
+            kind === 'shell'
+              ? -0.974
+              : kind === 'slime'
+                ? -0.874
+                : kind === 'toast'
+                  ? -0.984
+                  : kind === 'paw'
+                    ? -0.917
+                    : -0.791,
+            0.465,
+          )
     const root = group(e.root),
       [a, b] = colors[kind][i]
-    const body = { cat, paw, pudding, slime, toast, shell }[kind](root, a, b, i)
+    const body = { cat, paw, pudding, slime, toast, shell }[kind](root, a, b, i, !!e.renderer)
+    const through = !!e.renderer && ['slime', 'pudding', 'shell'].includes(kind)
+    if (through) {
+      body.layers.enable(1)
+      body.material.defines = { SOFT_OPTICS: kind === 'pudding' ? 1 : kind === 'slime' ? 2 : 3 }
+    }
     const parts = []
     root.updateMatrixWorld(true)
     root.traverse((o) => {
@@ -366,23 +392,47 @@ export function soft(kind) {
       o.frustumCulled = false
       o.position.set(0, 0, 0)
       o.rotation.set(0, 0, 0)
-      parts.push({ g, at, binding, o })
+      parts.push({ g, at, binding, o, seam: weldNormals(g) })
     })
     root.rotation.set(0, 0, 0)
-    const pieces = kind === 'shell' ? crust(e, b) : []
-    let idle = true,
+    const caster = kind === 'shell' ? group(e.root) : root
+    if (caster !== root) caster.add(root)
+    const wax = kind === 'shell' ? new WaxCoating(e, caster, b, i) : null
+    const floorHeights = {
+      cat: -0.692,
+      paw: -0.893,
+      pudding: -0.766,
+      toast: -0.88,
+      shell: -0.967,
+      slime: -0.857,
+    }
+    l.floor = floorHeights[kind]
+    if (kind === 'shell') l.floor = -0.919
+    const taps = []
+    const floor = e.rig ? new Ground(e, caster, floorHeights[kind], 0.235) : null
+    let idle = false,
       settle = 0
     function press(p) {
       const hit = e.hit(p, [root])
       if (!hit) return
       const { point, object, face } = hit
-      const a = object.geometry.attributes.position,
-        k = face.a
+      const a = object.geometry.attributes.position
       const rest = object.geometry.attributes.rest
+      const vertex = (k) => V().fromBufferAttribute(a, k)
+      const w = T.Triangle.getBarycoord(point, vertex(face.a), vertex(face.b), vertex(face.c), V())
+      const q = V()
+        .fromBufferAttribute(rest, face.a)
+        .multiplyScalar(w.x)
+        .addScaledVector(V().fromBufferAttribute(rest, face.b), w.y)
+        .addScaledVector(V().fromBufferAttribute(rest, face.c), w.z)
       p.touch = {
-        x: point.x + rest.getX(k) - a.getX(k),
-        y: point.y + rest.getY(k) - a.getY(k),
-        z: point.z + rest.getZ(k) - a.getZ(k),
+        x: q.x,
+        y: q.y,
+        z: q.z,
+        screenX: p.x,
+        screenY: p.y,
+        wide: p.contactWidth || 1,
+        aspect: p.contactAspect || 1,
         dx: 0,
         dy: 0,
         f: 0.24,
@@ -392,9 +442,13 @@ export function soft(kind) {
       p.ooY = p.y
       idle = false
       settle = 0
-      s.contact('press', p.touch, m, p.x, p.pressure)
-      s.play(kind === 'slime' ? 'goo' : 'soft', p.x, 0.58, m === 'foam' ? 0.78 : 1)
-      s.buzz(1)
+      p.touch.covered = wax?.press(p, p.touch, 0)
+      if (p.touch.covered) s.play('knock', p.x, 0.5, 1.14)
+      else {
+        s.contact('press', p.touch, m, p.x, p.pressure)
+        s.play(kind === 'slime' ? 'goo' : 'soft', p.x, 0.58, m === 'foam' ? 0.78 : 1)
+      }
+      s.buzz(p.pen && p.pressure > 0.68 ? 2 : 1, p.touch.covered ? 'key' : 'soft')
     }
     return {
       span: kind === 'paw' || kind === 'pudding' || kind === 'toast' ? 2.72 : 2.64,
@@ -414,53 +468,55 @@ export function soft(kind) {
         }
       },
       up(p, cancel) {
-        if (p.touch && !cancel) {
+        if (p.touch && !cancel && !p.touch.covered) {
+          if (p.touch.age < 0.045) {
+            p.touch.remaining = 0.062 - p.touch.age
+            p.touch.f = 0.57
+            if (taps.length < 5) taps.push(p.touch)
+          }
           s.contact('release', p.touch, m, p.x, p.touch.f, 0, Math.hypot(p.touch.dx, p.touch.dy))
           s.play(m === 'foam' ? 'rub' : 'peel', p.x, 0.46, 1.02)
-          s.buzz(1)
+          s.buzz(1, Math.hypot(p.touch.dx, p.touch.dy) > 0.37 ? 'snap' : 'soft')
         }
       },
       tick(dt) {
-        const touches = []
+        const touches = taps.slice()
+        for (let j = taps.length - 1; j >= 0; j--) {
+          taps[j].remaining -= dt
+          if (taps[j].remaining <= 0) taps.splice(j, 1)
+        }
         for (const p of e.hands.values()) {
           const t = p.touch
           if (!t) continue
           t.age += dt
-          t.f = p.pen ? clamp(0.23 + p.pressure * 1.03) : 0.39 + 0.6 * (1 - Math.exp(-t.age * 7))
+          t.f = p.pen
+            ? clamp(0.13 + p.pressure * 1.16)
+            : (0.33 + 0.67 * (1 - Math.exp(-t.age * 7.63))) *
+              clamp(0.83 + 0.34 * (p.pressure || 0.5), 0.85, 1.16)
+          t.wide = damp(t.wide, p.contactWidth || 1, 19, dt)
+          t.aspect = damp(t.aspect, p.contactAspect || 1, 19, dt)
+          t.screenX = p.x
+          t.screenY = p.y
           t.dx = p.x - p.ooX
           t.dy = p.y - p.ooY
           t.speed = (t.speed || 0) * Math.exp(-dt * 8.4)
-          s.contact('hold', t, m, p.x, t.f * e.prefs.softness, t.speed, Math.hypot(t.dx, t.dy))
-          if (pieces.length) {
-            let broken = 0
-            for (const f of pieces) {
-              if (f.flying || !f.o.visible) continue
-              const dist = Math.hypot(f.c.x - p.x, f.c.y - p.y)
-              if (dist > 0.52 + t.age * 0.26 || f.c.z < -0.18 - t.age * 0.81) continue
-              f.damage += dt * (1.25 + 6 * Math.max(0, 1 - dist / 0.46) + t.age * 2)
-              f.o.position.copy(f.c).multiplyScalar(1 + Math.min(f.damage, 1) * 0.055)
-              if (f.damage >= 1) {
-                f.flying = true
-                broken++
-                f.v.set(f.c.x * 2.1 + rand(-1, 1), rand(0.55, 2.65), rand(-0.4, 1.6))
-              }
-            }
-            if (broken) {
-              s.play('chip', p.x, 0.85)
-              s.buzz(2)
+          if (wax) {
+            const locked = wax.press(p, t, dt)
+            if (t.covered && !locked) s.contact('press', t, m, p.x, t.f)
+            t.covered = locked
+            if (locked) {
+              t.dx *= 0.21
+              t.dy *= 0.21
             }
           }
+          if (!t.covered)
+            s.contact('hold', t, m, p.x, t.f * e.prefs.softness, t.speed, Math.hypot(t.dx, t.dy))
           touches.push(t)
         }
-        for (const f of pieces)
-          if (f.flying && f.o.visible) {
-            f.v.y -= dt * 5.8
-            f.o.position.addScaledVector(f.v, dt)
-            f.o.rotation.x += dt * 3
-            f.o.rotation.z += dt * 4
-            if (f.o.position.y < -2.6) f.o.visible = false
-            e.draw(0.12)
-          }
+        if (wax?.tick(dt)) {
+          e.draw(0.098)
+          if (idle) floor?.refresh()
+        }
         if (idle) return
         l.softness = e.prefs.softness
         l.speed = e.prefs.speed
@@ -469,22 +525,29 @@ export function soft(kind) {
           settle += dt
           if (l.energy < 0.0012 || settle > (m === 'clay' ? 19 : 9)) {
             idle = true
+            l.dents.length = 0
             l.d.fill(0)
             l.v.fill(0)
             l.hist.fill(0)
           }
         } else settle = 0
-        for (const { g, at, binding, o } of parts) {
+        for (const { g, at, binding, seam } of parts) {
           l.deform(binding, at.array, g.attributes.pinch.array)
           at.needsUpdate = true
           g.attributes.pinch.needsUpdate = true
-          if (at.count > 90) g.computeVertexNormals()
+          if (at.count > 90) {
+            g.computeVertexNormals()
+            seam?.()
+          }
           g.boundingSphere = null
         }
-        base.scale.x = 1 + clamp(l.energy) * 0.19
+        if (base) base.scale.x = 1 + clamp(l.energy) * 0.19
+        floor?.refresh()
         if (!idle) e.draw(0.075)
       },
       lattice: l,
+      wax,
+      through,
     }
   }
 }

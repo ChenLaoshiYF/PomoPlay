@@ -11,6 +11,7 @@ import java.io.*;
 public final class MainActivity extends Activity {
  private WebView web;
  private long lastPulse;
+ private volatile boolean resumed;
  private static final int PICK_PHOTO=204;
  private ValueCallback<Uri[]> waitingForPhoto;
  private void finishPhoto(Uri uri){
@@ -32,15 +33,47 @@ public final class MainActivity extends Activity {
  }
  private static final String PAGE="https://pomoplay.invalid/index.html";
  private final class Touch {
-  @JavascriptInterface public void pulse(int power){
-   long now=SystemClock.uptimeMillis();
-   if(now-lastPulse<50)return;
-   lastPulse=now;
-   Vibrator v=(Vibrator)getSystemService(VIBRATOR_SERVICE);
-   if(v!=null && v.hasVibrator()){
-    int i=Math.max(1,Math.min(power,3));
-    try{v.vibrate(VibrationEffect.createOneShot(4+5*i,v.hasAmplitudeControl()?42+42*i:VibrationEffect.DEFAULT_AMPLITUDE));}catch(RuntimeException ignored){}
-   }
+  @JavascriptInterface public void pulse(int power){ feel(0,power); }
+  @JavascriptInterface public void feel(final int kind,final int power){
+   if(kind<0||kind>5||power<1||power>3||!resumed)return;
+   final long when=SystemClock.uptimeMillis();
+   if(when-lastPulse<50)return;
+   lastPulse=when;
+   runOnUiThread(new Runnable(){public void run(){
+    if(!resumed||web==null||!web.isHapticFeedbackEnabled()||SystemClock.uptimeMillis()-when>100)return;
+    try{
+     if(android.provider.Settings.System.getInt(getContentResolver(),
+         android.provider.Settings.System.HAPTIC_FEEDBACK_ENABLED,1)==0)return;
+     Vibrator v=(Vibrator)getSystemService(VIBRATOR_SERVICE);
+     if(v==null || !v.hasVibrator())return;
+     if(!v.hasAmplitudeControl()){
+      web.performHapticFeedback(kind==5?HapticFeedbackConstants.CLOCK_TICK:
+          power==1?HapticFeedbackConstants.KEYBOARD_TAP:HapticFeedbackConstants.VIRTUAL_KEY);
+      return;
+     }
+     // Timings are in milliseconds. Each envelope stops on its own.
+     int peak=74+power*49;
+     VibrationEffect hit;
+     switch(kind){
+      case 1: // Compliant surface, diffuse attack
+       hit=VibrationEffect.createWaveform(new long[]{5,6,5},new int[]{peak/4,peak*2/3,peak/3},-1);break;
+      case 2: // Shell fracture, main event then one small grain impact
+       hit=VibrationEffect.createWaveform(new long[]{6,12,4},new int[]{peak,0,peak*2/5},-1);break;
+      case 3: // Buckling metal
+       hit=VibrationEffect.createWaveform(new long[]{5,8,6},new int[]{peak*2/3,peak,peak/4},-1);break;
+      case 4: // Membrane release
+       hit=VibrationEffect.createWaveform(new long[]{4,4},new int[]{peak,peak/3},-1);break;
+      case 5:
+       hit=VibrationEffect.createOneShot(5,peak*3/5);break;
+      default:
+       hit=VibrationEffect.createOneShot(4+3*power,peak*4/5);
+     }
+     android.media.AudioAttributes attrs=new android.media.AudioAttributes.Builder()
+       .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION)
+       .setUsage(android.media.AudioAttributes.USAGE_ASSISTANCE_SONIFICATION).build();
+     v.vibrate(hit,attrs);
+    }catch(RuntimeException ignored){}
+   }});
   }
   @JavascriptInterface public void screen(final boolean enabled){
    runOnUiThread(new Runnable(){public void run(){immersive(enabled);}});
@@ -96,7 +129,7 @@ public final class MainActivity extends Activity {
    public void onReceiveValue(String handled){if(!"true".equals(handled))moveTaskToBack(true);}
   });
  }
- @Override protected void onResume(){super.onResume();if(web!=null)web.onResume();}
- @Override protected void onPause(){if(web!=null)web.onPause();super.onPause();}
+ @Override protected void onResume(){super.onResume();resumed=true;if(web!=null)web.onResume();}
+ @Override protected void onPause(){resumed=false;if(web!=null)web.onPause();super.onPause();}
  @Override protected void onDestroy(){finishPhoto(null);if(web!=null){web.removeJavascriptInterface("SoftideTouch");web.destroy();web=null;}super.onDestroy();}
 }

@@ -13,6 +13,9 @@ pub struct Vertex {
 }
 #[derive(Copy, Clone, Default)]
 struct Accum {
+    // Carry the inverse displacement with the pigment. Surface vertices have
+    // no persistent indices, including after a strand divides or joins.
+    drift: V,
     color: V,
     inner: f32,
     foam: f32,
@@ -21,12 +24,16 @@ pub struct Surface {
     nx: usize,
     nz: usize,
     scalar: Vec<f32>,
+    // Occupied half-open span of each x scanline. Aggregate particle
+    // footprints as they are splatted, then only clear these rows next frame.
+    active: Vec<(usize, usize)>,
     traits: Vec<Accum>,
     map: Vec<u32>,
     edge: [(usize, usize); 12],
     origin: V,
     pitch: f32,
     pub vertices: Vec<Vertex>,
+    pub reference: Vec<V>,
     pub indices: Vec<u32>,
     pub nv: usize,
     pub ni: usize,
@@ -46,6 +53,7 @@ impl Surface {
             origin: v(-2.26, -2.26, -0.22),
             pitch,
             scalar: vec![0.; n],
+            active: vec![(nx, 0); nx * nz],
             traits: vec![Accum::default(); n],
             map: vec![0; n],
             edge: [
@@ -63,6 +71,7 @@ impl Surface {
                 (3, 7),
             ],
             vertices: vec![Vertex::default(); length],
+            reference: vec![V::ZERO; length],
             indices: vec![0; length * 7],
             nv: 0,
             ni: 0,
@@ -72,9 +81,17 @@ impl Surface {
         }
     }
     fn splat(&mut self, particles: &[Particle], diam: f32) {
-        self.scalar.fill(0.);
-        self.traits.fill(Accum::default());
         let nx = self.nx;
+        for (row, range) in self.active.iter_mut().enumerate() {
+            let (lo, hi) = *range;
+            if hi > lo {
+                let start = row * nx + lo;
+                let end = row * nx + hi;
+                self.scalar[start..end].fill(0.);
+                self.traits[start..end].fill(Accum::default());
+                *range = (nx, 0);
+            }
+        }
         let max = nx - 2;
         let mxz = self.nz - 2;
         let inv = 1. / self.pitch;
@@ -84,6 +101,9 @@ impl Surface {
             let k = 1. / (radius * radius);
             let x0 = ((u.x - radius).ceil() as usize).max(1);
             let x1 = ((u.x + radius) as usize).min(max);
+            if x1 < x0 {
+                continue;
+            }
             for iz in ((u.z - radius).ceil() as usize).max(1)..=((u.z + radius) as usize).min(mxz) {
                 let z = iz as f32 - u.z;
                 let zz = 1. - z * z * k;
@@ -95,7 +115,11 @@ impl Surface {
                     if yz <= 0. {
                         continue;
                     }
-                    let base = (iz * nx + iy) * nx;
+                    let row = iz * nx + iy;
+                    let base = row * nx;
+                    let span = &mut self.active[row];
+                    span.0 = span.0.min(x0);
+                    span.1 = span.1.max(x1 + 1);
                     for ix in x0..=x1 {
                         let x = ix as f32 - u.x;
                         let r = yz - x * x * k;
@@ -107,6 +131,7 @@ impl Surface {
                         self.scalar[id] += weight;
                         let b = &mut self.traits[id];
                         b.color += a.color * weight;
+                        b.drift += (a.anchor - a.x) * weight;
                         b.inner += a.filling * weight;
                         b.foam += a.foam * weight;
                     }
@@ -152,8 +177,18 @@ impl Surface {
         let iso = threshold.clamp(0.38, 1.63);
         for k in 0..self.nz - 1 {
             for j in 0..n - 1 {
-                for i in 0..n - 1 {
-                    let id = (k * n + j) * n + i;
+                // A dual cell uses the union of four rows and one voxel to
+                // the left of each. Every sign-changing edge visits all four
+                // of its owners before quad() can read their current indices.
+                let row = k * n + j;
+                let (a, b) = self.active[row];
+                let (c, d) = self.active[row + 1];
+                let (e, f) = self.active[row + n];
+                let (g, h) = self.active[row + n + 1];
+                let left = a.min(c).min(e).min(g).saturating_sub(1);
+                let right = b.max(d).max(f).max(h).min(n - 1);
+                for i in left..right {
+                    let id = row * n + i;
                     let f = &self.scalar;
                     let a = f[id] > iso;
                     if a == (f[id + 1] > iso)
@@ -186,6 +221,7 @@ impl Surface {
                     }
                     x = x * (1. / count);
                     let mut pigment = V::ZERO;
+                    let mut drift = V::ZERO;
                     let mut normal = V::ZERO;
                     let mut inner = 0.;
                     let mut foam = 0.;
@@ -197,6 +233,7 @@ impl Surface {
                         let u = id + corners[l];
                         let attr = &self.traits[u];
                         pigment += attr.color * w;
+                        drift += attr.drift * w;
                         inner += attr.inner * w;
                         foam += attr.foam * w;
                         den += f[u] * w;
@@ -210,6 +247,7 @@ impl Surface {
                     }
                     let r = 1. / den.max(0.0001);
                     let pos = self.origin + (v(i as f32, j as f32, k as f32) + x) * self.pitch;
+                    self.reference[self.nv] = pos + drift * r;
                     self.vertices[self.nv] = Vertex {
                         p: pos,
                         normal: normal.unit(),
@@ -246,6 +284,37 @@ impl Surface {
             let d = self.lap[i] * w - b.p;
             b.crease = (d.dot(b.normal) * (3.3 / self.pitch)).clamp(-1., 1.);
             b.p += d * 0.48;
+            self.reference[i] += d * 0.48;
+        }
+        // A positive/negative pass damps the grid-scale staircase without
+        // recursively shrinking narrow necks. Use the four perimeter edges,
+        // never the arbitrary diagonal used to triangulate a quad.
+        for gain in [0.47, -0.43] {
+            self.lap[..self.nv].fill(V::ZERO);
+            self.normals[..self.nv].fill(V::ZERO);
+            for q in self.indices[..self.ni].chunks_exact(6) {
+                let (a, b, c, d) = (q[0], q[1], q[2], q[5]);
+                for (x, y) in [(a, b), (b, c), (c, d), (d, a)] {
+                    let (i, j) = (x as usize, y as usize);
+                    let p = &self.vertices[i];
+                    let t = &self.vertices[j];
+                    let w = (0.34 + 0.66 * p.normal.dot(t.normal)).clamp(0., 1.);
+                    let delta = (t.p - p.p) * w;
+                    let bend = (t.normal - p.normal) * w;
+                    self.lap[i] += delta;
+                    self.lap[j] += delta * -1.;
+                    self.normals[i] += bend;
+                    self.normals[j] += bend * -1.;
+                }
+            }
+            for i in 0..self.nv {
+                let b = &mut self.vertices[i];
+                let w = 1. / (self.count[i].max(1) as f32);
+                let d = self.lap[i] * (gain * w);
+                b.p += d;
+                self.reference[i] += d;
+                b.normal = (b.normal + self.normals[i] * (0.44 * w)).unit();
+            }
         }
     }
 }

@@ -186,6 +186,7 @@ function batch(parent, type) {
   const o = new T.InstancedMesh(shape(type, seeded(127)), material(type), 960)
   o.frustumCulled = false
   o.count = 0
+  o.visible = false
   o.instanceMatrix.setUsage(T.DynamicDrawUsage)
   parent.add(o)
   return o
@@ -372,7 +373,7 @@ export class Chunks {
       clamp(q.r * 2.58 + 0.32),
       clamp(0.126 / q.r, 0.69, 1.64),
     )
-    this.e.sound.buzz(q.r > 0.18 ? 2 : 1)
+    this.e.sound.buzz(q.r > 0.18 ? 2 : 1, 'snap')
     if (q.i >= 0) this.b.p[q.i * 20 + 16] = 0
     if (q.r > 0.119)
       for (let k = 0; k < 6; k++) {
@@ -508,6 +509,8 @@ export class Chunks {
     }
     if (dirty) this.items = this.items.filter((q) => !q.gone)
     for (const m of Object.values(this.groups)) {
+      m.visible = m.count > 0
+      if (!m.visible) continue
       m.instanceMatrix.needsUpdate = true
       if (m.instanceColor) m.instanceColor.needsUpdate = true
     }

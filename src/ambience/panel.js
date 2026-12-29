@@ -204,6 +204,7 @@ export function Environment(ctx) {
     if ($('bedLevel')) write($('bedLevel'), state.level)
   }
   mix.onchange = sync
+  stage.landscapes = locations
   stage.onContact = (v) => mix.duck(v)
   const apply = () => {
     land.refresh()

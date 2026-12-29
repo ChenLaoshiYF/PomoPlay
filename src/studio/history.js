@@ -74,6 +74,8 @@ export function restore(st, entry) {
     for (const layer of s.sheets) {
       layer.broken = 0
       layer.openings = []
+      layer.waves.length = 0
+      layer.breakArea = 0
       layer.exposed.fill(0)
       layer.burst = 0
       layer.dirty = false
@@ -89,6 +91,7 @@ export function restore(st, entry) {
       q.push = 0
       q.pos.fromArray(a, 4)
       q.quat.fromArray(a, 7)
+      q.restHeight = q.state === 2 && q.pos.z > 0.16 ? q.pos.z : 0
       q.vel.fromArray(a, 11)
       q.omega.fromArray(a, 14)
       if (q.state) q.sheet.broken++

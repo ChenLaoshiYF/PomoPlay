@@ -1,37 +1,9 @@
 import { tau, rand, mix, damp, clamp, seeded, surface, disc, grad, rounded, nearLine } from './common.js'
 import { palette } from './puzzle.js'
-function glass(c, x, y, r, hue) {
-  c.save()
-  c.translate(x, y)
-  const g = c.createRadialGradient(0, 0, 0, 0, 0, r)
-  g.addColorStop(0, 'rgba(255,255,255,.07)')
-  g.addColorStop(0.66, 'hsla(' + hue + ',80%,90%,.12)')
-  g.addColorStop(0.94, 'hsla(' + (hue + 80) + ',90%,76%,.4)')
-  g.addColorStop(1, '#ffffffa9')
-  disc(c, 0, 0, r, g)
-  c.strokeStyle = '#fff8'
-  c.lineWidth = 0.009
-  c.stroke()
-  for (const [t, w, col] of [
-    [1.67, 0.76, '#fff9'],
-    [4.41, 0.58, '#ffe2b7c7'],
-    [3.97, 0.44, '#c6f8ff'],
-    [0.137, 0.53, '#a3edff'],
-  ]) {
-    c.strokeStyle = col
-    c.lineWidth = r * 0.071
-    c.beginPath()
-    c.arc(0, 0, r * 0.872, t, t + w)
-    c.stroke()
-  }
-  c.fillStyle = 'white'
-  c.beginPath()
-  c.ellipse(-r * 0.35, r * 0.61, r * 0.18, r * 0.067, 0.493, 0, tau)
-  c.fill()
-  disc(c, -r * 0.571, r * 0.416, r * 0.049, '#fffe')
-  c.restore()
-}
+import { bubbleLens } from './glass.js'
+export { glassRain as rain } from './glass.js'
 export function soap(e, i) {
+  const lens = bubbleLens(e)
   const bubbles = [],
     bursts = [],
     r = seeded(13)
@@ -104,11 +76,17 @@ export function soap(e, i) {
             y = a.y - b.y,
             d = Math.hypot(x, y) || 0.001
           if (d < a.r + b.r) {
-            const f = ((a.r + b.r - d) / d) * 0.24
-            a.x += x * f
-            a.y += y * f
-            b.x -= x * f
-            b.y -= y * f
+            const f = ((a.r + b.r - d) / d) * 0.751
+            const share = b.r ** 2 / (a.r ** 2 + b.r ** 2)
+            const impact = (Math.max(0, (b.vx - a.vx) * x + (b.vy - a.vy) * y) * 1.368) / (d * d)
+            a.x += x * f * share
+            a.y += y * f * share
+            b.x -= x * f * (1 - share)
+            b.y -= y * f * (1 - share)
+            a.vx += impact * x * share
+            a.vy += impact * y * share
+            b.vx -= impact * x * (1 - share)
+            b.vy -= impact * y * (1 - share)
           }
         }
       if (bubbles.length < 9 && Math.random() < dt * 3.7)
@@ -118,12 +96,13 @@ export function soap(e, i) {
         const q = bursts[j]
         q.x += q.vx * dt
         q.y += q.vy * dt
+        q.vy -= dt * 1.69
         q.life -= dt
         if (q.life < 0) bursts.splice(j, 1)
       }
     },
     paint(c) {
-      for (const a of bubbles) glass(c, a.x, a.y, a.r, a.hue)
+      for (const a of bubbles) lens(c, a)
       for (const q of bursts) {
         c.globalAlpha = clamp(q.life * 4)
         disc(c, q.x, q.y, 0.011, '#fff')
@@ -474,87 +453,6 @@ export function stars(e, i) {
         }
         c.globalAlpha = 1
         disc(c, p.x, p.y, p.r, 'hsl(' + (180 + 104 * p.h) + ',84%,78%)')
-      }
-    },
-  }
-}
-export function rain(e, i) {
-  const drops = [],
-    rng = seeded(45),
-    hues = [
-      ['#95b1c7', '#7990a6', '#a7acaf'],
-      ['#172f51', '#444461', '#724167'],
-      ['#d7ae8a', '#c97f63', '#ac7390'],
-    ][i]
-  const bg = surface(600)
-  bg.fillStyle = grad(bg, 0, 0, 0, 600, ...hues)
-  bg.fillRect(0, 0, 600, 600)
-  for (let j = 0; j < 72; j++) {
-    const x = rng() * 600,
-      y = rng() * 330,
-      r = rng() * 51 + 11,
-      g = bg.createRadialGradient(x, y, 0, x, y, r)
-    g.addColorStop(0, rng() > 0.5 ? '#ffe5a4ad' : '#fdefef77')
-    g.addColorStop(0.73, '#ffdfb355')
-    g.addColorStop(1, '#ffffff00')
-    disc(bg, x, y, r, g)
-  }
-  function spawn(y) {
-    drops.push({ x: rand(-1.126, 1.126), y, r: rand(0.008, 0.057), v: 0 })
-  }
-  for (let j = 0; j < 136; j++) spawn(rand(-1.11, 1.11))
-  function wipe(t) {
-    for (const p of drops)
-      if (nearLine(p.x, p.y, t.px, t.py, t.x, t.y) < 0.153) {
-        p.x += clamp(t.vx, -2, 2) * 0.027
-        p.v += 0.35
-      }
-    e.sound.play('rub', t.x, 0.54)
-  }
-  return {
-    atmosphere: true,
-    span: 2.52,
-    down: wipe,
-    move: wipe,
-    tick(dt) {
-      if (drops.length < 196 && Math.random() < dt * 34) spawn(1.15)
-      for (let j = drops.length - 1; j >= 0; j--) {
-        const p = drops[j]
-        p.v = damp(p.v, Math.max(0, p.r - 0.041) * 18, 1.41, dt)
-        p.y -= p.v * dt
-        if (p.y < -1.32) {
-          drops.splice(j, 1)
-          continue
-        }
-        for (let k = j - 1; k >= 0; k--) {
-          const q = drops[k]
-          if ((p.x - q.x) ** 2 + (p.y - q.y) ** 2 < (p.r + q.r) ** 2 * 0.68) {
-            q.r = Math.min(0.164, Math.sqrt(p.r * p.r + q.r * q.r))
-            q.v = Math.max(q.v, p.v) + 0.056
-            if (q.r > 0.092) e.sound.play('water', q.x, 0.23, 0.79)
-            drops.splice(j, 1)
-            break
-          }
-        }
-      }
-      e.draw(0.1)
-    },
-    paint(c) {
-      rounded(c, -1.14, -1.14, 2.28, 2.28, 0.122)
-      c.clip()
-      c.drawImage(bg.canvas, -1.14, -1.14, 2.28, 2.28)
-      for (const p of drops) {
-        const { x, y, r } = p
-        c.save()
-        c.translate(x, y)
-        c.scale(1, 1 + p.v * 0.38)
-        const g = c.createRadialGradient(0.2 * r, -0.58 * r, 0.03 * r, 0, 0, r)
-        g.addColorStop(0, '#fff9')
-        g.addColorStop(0.71, '#8ba9c017')
-        g.addColorStop(1, '#10162d5c')
-        disc(c, 0, 0, r, g)
-        disc(c, -r * 0.35, r * 0.465, 0.19 * r, '#ffffffcf')
-        c.restore()
       }
     },
   }

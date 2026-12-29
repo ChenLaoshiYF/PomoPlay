@@ -1,6 +1,7 @@
 import { clamp, damp, tau, rand, seeded, grad, surface, disc, nearLine, mix, rounded } from './common.js'
 import { palette, tile } from './puzzle.js'
 import { T, group, mesh, ball, box, skin, shadow, cyl, steel, baseShadow } from './graphics.js'
+import { glassSheet } from './ice.js'
 // Clip the cell by perpendicular bisectors of all seed pairs.
 function voronoi(points) {
   const sq = (x, y) => x * x + y * y
@@ -36,6 +37,9 @@ export function fracture(e, i) {
       ['#a6743f', '#ffe8ac', '#e8ad51'],
     ][i]
   const pts = Array.from({ length: [98, 150, 65][i] }, () => [rand(-1.07, 1.07), rand(-1.07, 1.07)])
+  const sheet = glassSheet(e, cols)
+  e.sound.prime(0)
+  e.sound.prime(1)
   let cells = voronoi(pts),
     first = true
   function crack(p) {
@@ -52,7 +56,9 @@ export function fracture(e, i) {
     for (const f of cells) {
       if (f.t) continue
       const d = nearLine(f.x, f.y, p.px, p.py, p.x, p.y)
+      f.stress = Math.max(f.stress || 0, clamp((0.674 - d) * 2.38))
       if (d < 0.245 + rand(0, 0.146)) {
+        f.delay = 0.033 + 0.207 * d
         f.t = 0.001
         f.w = rand(-6, 6)
         f.vx = 3 * (f.x - p.x) + rand(-0.73, 0.73)
@@ -61,8 +67,16 @@ export function fracture(e, i) {
       }
     }
     if (hit) {
-      s.play('chip', p.x, 0.79, 1.33)
-      s.play('metal', p.x, 0.69, 1.15)
+      sheet.strike(p.x, p.y)
+      const energy = clamp(Math.sqrt(hit) * 0.17, 0.26, 1)
+      s.play('chip', p.x, 0.41 + 0.367 * energy, 1.19)
+      s.play(
+        i === 0 ? 'ice' : i === 1 ? 'shatter' : 'sugar',
+        p.x,
+        0.31 + 0.36 * energy,
+        1.18 - 0.284 * energy,
+      )
+      if (hit > 8) s.play('tinkle', p.x, 0.357, 0.919)
       s.buzz(2)
     }
     if (cells.every((f) => f.t)) e.hint('碎片清空，轻点重玩换一面')
@@ -75,6 +89,7 @@ export function fracture(e, i) {
       crack({ x: 0.15, y: 0.21, px: 0.15, py: 0.21 })
       for (const f of cells)
         if (f.t) {
+          f.delay = 0
           f.dx = f.vx * 0.23
           f.dy = f.vy * 0.24 - 0.12
           f.angle = 0.31
@@ -82,10 +97,20 @@ export function fracture(e, i) {
     },
     paint(c, dt) {
       tile(c, 0, 0, 2.233, 2.233, '#445063', 0.05)
-      const g = grad(c, -1, 1, 0.93, -1, ...cols, cols[1], cols[0])
+      const well = grad(c, -1, 1, 1, -1, '#182630', '#293b46', '#222531')
+      c.fillStyle = well
+      c.fillRect(-1.071, -1.071, 2.142, 2.142)
+      if (first) {
+        sheet.plate(c)
+        return
+      }
+      sheet.bake()
       for (const f of cells) {
         if (f.t > 1.36) continue
-        if (f.t) {
+        if (f.delay > 0) {
+          f.delay -= dt
+          e.draw(0.096)
+        } else if (f.t) {
           f.t += dt
           f.vy -= 5.77 * dt
           f.dy += f.vy * dt
@@ -93,22 +118,9 @@ export function fracture(e, i) {
           f.angle += dt * f.w
           e.draw(0.11)
         }
-        c.save()
-        c.translate(f.x + f.dx, f.y + f.dy)
-        c.rotate(f.angle)
-        if (f.t) c.scale(1, Math.cos(f.angle * 0.76))
-        c.beginPath()
-        for (const [x, y] of f.path) c.lineTo(x - f.x, y - f.y)
-        c.closePath()
-        c.fillStyle = g
-        c.fill()
-        c.fillStyle = 'rgba(255,255,255,' + (0.11 + 0.09 * Math.sin(f.x * 12 + f.y * 13)) + ')'
-        c.fill()
-        c.lineWidth = first ? 0.003 : 0.009
-        c.strokeStyle = first ? '#e6f7ff6b' : '#fff9'
-        c.stroke()
-        c.restore()
+        sheet.draw(c, f)
       }
+      sheet.radiate(c, dt)
     },
   }
 }
@@ -116,6 +128,13 @@ export function shred(e, i) {
   const page = surface(480, 620),
     s = e.sound
   page.fillStyle = ['#fffdf1', '#ffe1db', '#d8f1df'][i]
+  page.fillRect(0, 0, 480, 620)
+  const rng = seeded(96341)
+  for (let j = 0; j < 9531; j++) {
+    page.fillStyle = rng() < 0.5 ? '#996f4c19' : '#ffffff61'
+    page.fillRect(rng() * 480, rng() * 620, 0.64 + 3.5 * rng(), 0.72)
+  }
+  page.fillStyle = grad(page, 0, 0, 480, 0, '#5f44351b', '#ffffff31', '#fffff300', '#78614b0e')
   page.fillRect(0, 0, 480, 620)
   for (let j = 80; j < 620; j += 46) {
     page.fillStyle = '#8d948d62'
@@ -178,7 +197,14 @@ export function shred(e, i) {
       c.beginPath()
       c.rect(-1, -1.25, 2, 1.83)
       c.clip()
+      c.shadowColor = '#40271873'
+      c.shadowOffsetY = 5
+      c.shadowBlur = 8
       c.drawImage(page.canvas, -0.712, -0.998 + dist, 1.424, 1.84)
+      c.shadowColor = 'transparent'
+      const shade = grad(c, 0, 0.229, 0, 0.498, '#46374800', '#5f505317', '#281d2954')
+      c.fillStyle = shade
+      c.fillRect(-0.712, Math.max(0.229, -0.998 + dist), 1.424, Math.max(0, Math.min(0.269, 1.496 - dist)))
       c.restore()
       for (let j = 0; j < 24; j++) {
         const w = 0.0592,
@@ -187,13 +213,54 @@ export function shred(e, i) {
           offset = Math.max(0, dist - 1.51)
         c.save()
         c.translate(x, 0.65 + offset + Math.max(0, dist - 1.79) * 4)
-        c.rotate(0.147 * Math.cos(j * 43 + dist * 7))
-        c.drawImage(page.canvas, j * 20, 620 - h * 337, 20, h * 337, 0, 0, w - 0.004, h)
+        const phase = j * 47.37 + dist * 6.3
+        const pieces = 12,
+          step = h / pieces
+        for (let k = 0; k < pieces; k++) {
+          const t = (k + 0.5) / pieces
+          const bend = 0.121 * Math.sin(phase + t * 5.7) * t + 0.098 * Math.cos(j * 19)
+          c.rotate(bend * 0.29)
+          const width = w * (0.93 - 0.176 * Math.sin(phase + t * 5))
+          c.drawImage(
+            page.canvas,
+            j * 20,
+            620 - (h - step * k) * 337,
+            20,
+            step * 337,
+            0,
+            0,
+            width,
+            step + 0.0021,
+          )
+          c.fillStyle = 'rgba(61,39,39,' + (0.096 + 0.092 * Math.cos(phase + t * 7)) + ')'
+          c.fillRect(0, 0, width, step + 0.001)
+          c.translate(0, step)
+        }
         c.restore()
       }
-      tile(c, 0, 0.615, 2.06, 0.349, grad(c, 0, 0.454, 0, 0.838, '#585e6c', '#2f3548'), 0.094)
+      tile(c, 0, 0.649, 2.069, 0.356, '#242635', 0.093)
+      tile(
+        c,
+        0,
+        0.615,
+        2.06,
+        0.349,
+        grad(c, 0, 0.451, 0, 0.806, '#828995', '#484b56', '#3c414b', '#3a404d', '#222733'),
+        0.096,
+      )
       tile(c, 0, 0.515, 1.737, 0.068, '#242936', 0.032)
-      disc(c, 0.856, 0.672, 0.058, run ? '#fca662' : '#7ae4af')
+      for (let j = 0; j < 29; j++) {
+        c.fillStyle = grad(c, 0, 0.493, 0, 0.543, '#363743', '#9ba2a9', '#272b34')
+        c.fillRect(-0.832 + j * 0.058, 0.5 + 0.006 * Math.sin(dist * 104 + j), 0.042, 0.029)
+      }
+      for (let k = 0; k < 6; k++) {
+        rounded(c, -0.892 + k * 0.043, 0.637, 0.023, 0.073, 0.008)
+        c.fillStyle = '#242938'
+        c.fill()
+      }
+      disc(c, 0.856, 0.672, 0.071, '#19222f')
+      disc(c, 0.856, 0.672, 0.052, run ? '#fca662' : '#57dba2')
+      disc(c, 0.844, 0.659, 0.017, '#eaffeecb')
       c.scale(0.001, 0.001)
       c.textAlign = 'center'
       c.fillStyle = 'white'
@@ -203,97 +270,7 @@ export function shred(e, i) {
     },
   }
 }
-export function roller(e, i) {
-  const s = e.sound,
-    root = group(e.root, 0, -0.02, 0),
-    palette = [
-      ['#c8529b', '#813e97'],
-      ['#f56643', '#d53c25'],
-      ['#74bc52', '#2f9463'],
-    ][i]
-  const plate = box(root, 2.292, 2.211, 0.107, 0.051, skin('#f3dec4', { grain: 0.331 }), 0, 0, -0.197)
-  shadow(root, 0.036, -0.087, -0.305, 3.376, 3.291, 0.35)
-  const fruits = [],
-    pulp = [],
-    rng = seeded(314),
-    mat = skin(palette[0], { gloss: 0.63, gel: 0.41, accent: palette[1], pattern: 7 }),
-    juice = skin(palette[1], { gel: 0.36, gloss: 0.63 })
-  for (let j = 0; j < 6; j++)
-    for (let k = 0; k < 6; k++) {
-      const x = -0.872 + j * 0.28 + rng() * 0.042,
-        y = -0.833 + k * 0.327 + rng() * 0.044,
-        r = 0.106 + rng() * 0.027
-      const o = ball(root, r, r, r, mat, x, y, 0, 24)
-      const mark = ball(
-        root,
-        0.034,
-        0.023,
-        0.016,
-        skin(i === 1 ? '#537f26' : '#743d34'),
-        x - 0.023,
-        y + 0.041,
-        r * 0.943,
-        12,
-      )
-      fruits.push({ o, x, y, r, mark })
-    }
-  const roller = group(root, 0.908, 0, 0.276)
-  cyl(roller, 0.196, 2.143, steel('#dadce3'))
-  cyl(roller, 0.067, 2.551, steel('#665952'))
-  for (const y of [-1.11, 1.11])
-    cyl(roller, 0.131, 0.132, skin('#a06c3e', { accent: '#e6b287', pattern: 5 }), 0, y)
-  for (let k = 0; k < 23; k++) cyl(roller, 0.201, 0.006, steel('#acaaa4'), 0, k * 0.091 - 0.995)
-  const sh = shadow(root, 0.953, -0.046, 0.116, 0.594, 2.79, 0.43)
-  let target = 0.916
-  function move(p) {
-    target = clamp(p.x, -1.107, 1.107)
-  }
-  return {
-    span: 2.76,
-    down: move,
-    move,
-    tick(dt) {
-      const before = roller.position.x,
-        x = (roller.position.x = damp(before, target, 23, dt))
-      sh.position.x = x + 0.06
-      roller.rotation.y = x * 5.1
-      if (Math.abs(x - target) > 0.003) {
-        s.play('spin', x, 0.83)
-        e.draw(0.12)
-      }
-      for (const f of fruits) {
-        const pos = clamp(f.x, Math.min(before, x), Math.max(before, x))
-        if (f.gone || Math.abs(pos - f.x) > 0.165) continue
-        f.gone = true
-        f.mark.visible = false
-        f.o.scale.set(1.23, 1.132, 0.094)
-        f.o.position.z = -0.116
-        s.play('goo', f.x, 0.81, rand(0.82, 1.52))
-        s.play('pop', f.x, 0.63, rand(0.75, 1.51))
-        s.buzz(1)
-        for (let k = 0; k < 6; k++) {
-          const r = rand(0.012, 0.041),
-            o = ball(root, r, r, r, juice, f.x, f.y, 0.02, 8)
-          pulp.push({ o, dx: rand(-1.14, 1.14), dy: rand(-1.21, 1.21), dz: rand(0.16, 1.32), stop: false })
-        }
-      }
-      for (const b of pulp)
-        if (!b.stop) {
-          const p = b.o.position
-          p.x += b.dx * dt
-          p.y += b.dy * dt
-          b.dz -= 5.6 * dt
-          p.z += b.dz * dt
-          if (p.z <= -0.122) {
-            p.z = -0.124
-            b.stop = true
-            b.o.scale.set(1.27, 1.38, 0.42)
-          }
-          e.draw(0.11)
-        }
-    },
-  }
-}
+export { roller } from './fruit.js'
 export function cords(e, i) {
   const s = e.sound,
     N = [11, 16, 8][i],

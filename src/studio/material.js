@@ -268,6 +268,7 @@ export class Batch {
     this.cfg = view(1, 24)
     this.metrics = view(2, 16)
     this.vertices = view(3, ptr(6) * 12)
+    this.reference = view(11, ptr(6) * 3)
     this.index = new Uint32Array(m, ptr(4), ptr(7))
     this.contacts = view(5, 120)
     this.fibres = view(10, 256 * 4)

@@ -1,5 +1,6 @@
 import { deposit, assignNearest } from './deposit.js'
 import { T, V, mesh } from '../graphics.js'
+import { prepare, advance, releaseImpulse, collide } from './shards.js'
 import { clamp, rand, seeded, damp } from '../common.js'
 import { shellPosition, centerZ, form } from './material.js'
 const thickness = {
@@ -34,7 +35,7 @@ export function fractureMap(c, res = 23) {
   const rng = seeded(c.seed || 34282),
     seeds = [],
     cells = [],
-    zc = centerZ(c)
+    zc = c.orbRadius ? c.orbRadius + 0.003 : centerZ(c)
   const n = Math.round(count[c.crust] * (0.69 + 0.54 * c.brittle))
   const depth = thickness[c.crust] * (0.36 + 1.27 * c.thickness)
   const points = [],
@@ -92,7 +93,12 @@ export function fractureMap(c, res = 23) {
     a.add(V((rng() - 0.5) * k, (rng() - 0.5) * k, (rng() - 0.5) * k)).normalize()
     const tiny = { biscuit: 0.006, foam: 0.004, chocolate: 0.0023, ice: 0.003 }[c.crust] || 0.00078
     const r = (rng() - 0.5) * tiny
-    const q = V(...shellPosition(c, a.x, a.y, a.z, r))
+    const q = c.orbRadius
+      ? a
+          .clone()
+          .multiplyScalar(c.orbRadius + r)
+          .add(zero)
+      : V(...shellPosition(c, a.x, a.y, a.z, r))
     points.push(q)
     normals.push(V())
     inner.push(q.clone().addScaledVector(a, -depth))
@@ -145,6 +151,37 @@ export function fractureMap(c, res = 23) {
     }
   }
   geo.dispose()
+  // Relax staircase artefacts along shared seams, keeping junctions fixed.
+  // Project back onto the mould; a shard and its neighbour use exactly
+  // the same point and inward thickness, so an intact coating stays closed.
+  const links = new Map()
+  for (const { i, j } of seams) {
+    if (!links.has(i)) links.set(i, [])
+    if (!links.has(j)) links.set(j, [])
+    links.get(i).push(j)
+    links.get(j).push(i)
+  }
+  for (let pass = 0; pass < 2; pass++) {
+    const moved = []
+    for (const [i, list] of links) {
+      if (list.length !== 2) continue
+      const at = points[i],
+        a = points[list[0]],
+        b = points[list[1]]
+      const blend = 0.291 + 0.139 * rng()
+      const d = temp.copy(a).lerp(b, 0.5).sub(at).multiplyScalar(blend)
+      d.clampLength(0, 0.0097)
+      const u = at.clone().add(d).sub(zero).normalize()
+      const pt = c.orbRadius
+        ? u.clone().multiplyScalar(c.orbRadius).add(zero)
+        : V(...shellPosition(c, u.x, u.y, u.z))
+      moved.push([i, pt, u])
+    }
+    for (const [i, pt, u] of moved) {
+      points[i].copy(pt)
+      inner[i].copy(pt).addScaledVector(u, -depth)
+    }
+  }
   for (const n of normals) n.normalize()
   for (const q of cells) {
     q.center.multiplyScalar(1 / Math.max(1e-8, q.sum))
@@ -296,6 +333,7 @@ function cracks(parent, info, c) {
   const o = mesh(parent, geom, m)
   o.frustumCulled = false
   o.renderOrder = 5
+  o.visible = false
   return {
     o,
     refresh() {
@@ -334,7 +372,8 @@ function cracks(parent, info, c) {
           at.setXYZ(k++, v.x + t * w.x, v.y + t * w.y, v.z + t * w.z)
       }
       geom.setDrawRange(0, k)
-      at.needsUpdate = true
+      o.visible = k > 0
+      if (k) at.needsUpdate = true
     },
   }
 }
@@ -353,15 +392,21 @@ export class Shell {
           thickness[c.crust] * (0.36 + 1.27 * c.thickness),
         )
       : fractureMap(c, e.prefs.quality === 1 ? 16 : 22)
-    this.geometry = buildMesh(parent, this.info, look.shader(1, c, 'top'), look.shader(2, c, 'wall'))
+    this.geometry = buildMesh(
+      parent,
+      this.info,
+      layer?.outside ?? look.shader(1, c, 'top'),
+      layer?.inside ?? look.shader(2, c, 'wall'),
+    )
     this.lines = cracks(parent, this.info, c)
     this.geometry.o.sheet = this
-    for (const desc of look.all) if (this.geometry.o.material.includes(desc.m)) desc.coat = c
+    for (const desc of look?.all || []) if (this.geometry.o.material.includes(desc.m)) desc.coat = c
     this.cells = this.info.cells
-    const length = layer?.skin ? layer.skin.anchors.length / 3 : batch.n
+    prepare(this)
+    const length = layer?.skin ? layer.skin.anchors.length / 3 : batch?.n || 0
     this.assignment = new Uint16Array(length)
     this.lock = new Float32Array(length)
-    this.exposed = new Uint8Array(batch.max)
+    this.exposed = new Uint8Array(batch?.max || 0)
     for (let i = 0; i < length; i++) {
       const k = i * 20,
         p = batch.p
@@ -381,6 +426,7 @@ export class Shell {
     this.openings = []
     this.dirty = false
     this.last = -1
+    this.breakArea = 0
   }
   get percent() {
     return this.broken / this.cells.length
@@ -390,7 +436,7 @@ export class Shell {
     const items = [this.geometry.o, this.lines.o]
     for (const o of items) {
       for (const m of [].concat(o.material)) {
-        look.all = look.all.filter((q) => q.m !== m)
+        if (look) look.all = look.all.filter((q) => q.m !== m)
         m.dispose()
       }
       o.geometry.dispose()
@@ -421,14 +467,8 @@ export class Shell {
     q.age = 0
     q.rip = 1
     q.change = true
-    const dir = temp.copy(q.pos).sub(hit)
-    const sign = kind === 'peel' ? 0.21 : 1
-    q.vel.copy(q.n).multiplyScalar(rand(0.6, 1.21)).addScaledVector(dir.normalize(), rand(0.91, 1.56))
-    q.vel.x += rand(-0.58, 0.58)
-    q.vel.y += rand(-0.58, 0.58)
-    q.vel.z = rand(0.74, 1.83)
-    q.vel.multiplyScalar(sign)
-    q.omega.set(rand(-6.71, 6.71), rand(-7, 7), rand(-6, 6))
+    releaseImpulse(this, q, hit, kind)
+    this.breakArea = (this.breakArea || 0) + q.area
     if (
       !this.covering &&
       this.c.core > 0.02 &&
@@ -437,15 +477,31 @@ export class Shell {
       this.openings.every((p) => p.at.distanceTo(q.center) > 0.37)
     ) {
       const dir = q.n.clone()
-      dir.z = Math.max(0.16, dir.z)
+      dir.z = Math.max(0.14, dir.z * 0.75)
+      dir.y -= 0.216
       dir.normalize()
-      this.openings.push({ at: q.center.clone().addScaledVector(dir, 0.127), dir, life: 0.72 })
+      this.openings.push({ at: q.center.clone().addScaledVector(dir, 0.079), dir, life: 0.638 })
     }
     for (const j of q.neighbors) {
       const n = this.cells[j]
       if (!n.state) {
-        n.wear += rand(0.028, 0.112) * (1 + this.c.brittle * 0.74)
-        n.push += 0.016
+        // A stress wave takes time to cross each chip. Secondary splits
+        // follow weak seams and attenuate rather than failing all at once.
+        const length = q.center.distanceTo(n.center)
+        const along = temp
+          .copy(q.center)
+          .sub(hit)
+          .normalize()
+          .dot(temp2.copy(n.center).sub(q.center).normalize())
+        const spike =
+          ((0.034 + 0.088 * Math.max(0, along)) * (0.61 + 1.03 * this.c.brittle)) / Math.sqrt(n.mass)
+        this.waves.push({
+          from: q,
+          to: n,
+          delay: 0.009 + length * (0.116 - 0.056 * this.c.brittle),
+          load: spike,
+          kind,
+        })
       }
     }
   }
@@ -560,7 +616,11 @@ export class Shell {
         i++,
         8,
         1.31,
-        (Math.min(1, h.life * 5) * 1.31) / Math.sqrt(this.openings.length),
+        (Math.min(1, h.life * 4.6) *
+          (0.85 + 0.218 * h.life) *
+          (1.19 - 0.34 * this.c.visc) *
+          (1 - 0.67 * clamp(this.percent * 1.77))) /
+          Math.sqrt(this.openings.length),
         false,
         a,
         a,
@@ -572,8 +632,21 @@ export class Shell {
   }
   tick(dt) {
     let moving = false
-    const rot = new T.Quaternion(),
-      axis = V()
+    for (let j = this.waves.length - 1; j >= 0; j--) {
+      const wave = this.waves[j]
+      wave.delay -= dt
+      if (wave.delay > 0) {
+        moving = true
+        continue
+      }
+      this.waves.splice(j, 1)
+      const n = wave.to
+      if (n.state) continue
+      n.wear += wave.load
+      n.push = Math.min(0.041, n.push + 0.117 * wave.load)
+      this.dirty = true
+      if (n.wear >= n.limit) this.snap(n, wave.from.center, wave.kind)
+    }
     for (const q of this.cells) {
       if (q.state === 0) {
         if (!this.dirty && q.push < 0.00015) continue
@@ -587,48 +660,23 @@ export class Shell {
         if (q.push > 0.00015) moving = true
       } else if (q.state === 1) {
         moving = true
-        q.age += dt
-        q.vel.z -= 9.36 * dt
-        q.pos.addScaledVector(q.vel, dt)
-        const angular = q.omega.length()
-        if (angular > 0.014)
-          q.quat.premultiply(rot.setFromAxisAngle(axis.copy(q.omega).normalize(), angular * dt)).normalize()
-        if (q.pos.x > 1.82 || q.pos.x < -1.82) {
-          q.vel.x *= -0.37
-          q.pos.x = clamp(q.pos.x, -1.82, 1.82)
+        advance(this, q, dt)
+      } else if (q.state === 2 && q.restHeight > 0.06) {
+        const i = this.batch.pick(q.pos.x, q.pos.y)
+        const f = i < 0 ? 0 : this.batch.p[20 * i + 2] + 0.038
+        if (Math.abs(f - q.restHeight) > 0.041) {
+          q.state = 1
+          q.age = 0.48
+          q.restHeight = 0
+          moving = true
         }
-        if (q.pos.y > 1.82 || q.pos.y < -1.82) {
-          q.vel.y *= -0.37
-          q.pos.y = clamp(q.pos.y, -1.82, 1.82)
-        }
-        let floor = this.info.depth * 0.92 + 0.018
-        if (q.age > 0.24 && q.vel.z < 0 && q.pos.z > 0.21) {
-          const i = this.batch.pick(q.pos.x, q.pos.y)
-          if (i >= 0) {
-            const h = this.batch.p[i * 20 + 2] + 0.052
-            if (q.pos.z >= h - 0.105) floor = h + this.info.depth * 0.62
-          }
-        }
-        if (q.pos.z < floor) {
-          if (q.vel.z < -1.03) this.e.sound.play('clack', q.pos.x, 0.19, rand(1, 1.8))
-          q.pos.z = floor
-          q.vel.z = -q.vel.z * 0.211
-          q.vel.x *= 0.75
-          q.vel.y *= 0.75
-          q.omega.multiplyScalar(0.429)
-          q.quat.slerp(q.target, 0.476)
-          if (floor < 0.174 && q.vel.length() < 0.093 && q.omega.length() < 0.23) {
-            q.state = 2
-            q.quat.copy(q.target)
-          }
-        }
-        q.change = true
       } else if (q.state === 3) {
         moving = true
         q.age += dt
         q.change = true
       }
     }
+    if (moving) collide(this)
     if (this.dirty) {
       this.lines.refresh()
       this.dirty = false
@@ -652,19 +700,23 @@ export class Shell {
         biscuit: 'biscuit',
         foam: 'foam',
       }[this.c.crust]
-      const full = clamp(0.64 + 0.093 * this.burst, 0, 0.97)
+      const mass = (this.breakArea || 0.041 * this.burst) / this.burst
+      const full = clamp(0.503 + 0.152 * Math.sqrt(this.burst) + 0.29 * Math.sqrt(mass), 0.39, 0.97)
+      this.breakArea = 0
       this.e.sound.play(
         sound,
         this.pan || 0,
         full,
-        ((rate - 1) * 0.39 + 1) * (1.129 - 0.25 * this.c.thickness),
+        ((rate - 1) * 0.56 + 1) *
+          (1.103 - 0.22 * this.c.thickness) *
+          Math.pow(0.054 / clamp(mass, 0.018, 0.15), 0.127),
       )
       if (this.burst > 2 || this.c.crust === 'egg')
         this.e.sound.play('grit', this.pan || 0, 0.243 + 0.062 * Math.min(3, this.burst), rate * 0.92)
       if (this.burst > 7 && this.c.crust === 'chocolate')
         this.e.sound.play('biscuit', this.pan || 0, 0.38, 0.73)
       if (this.openings.length && this.c.core > 0.19) this.e.sound.play('ooze', this.pan || 0, 0.46, 0.96)
-      this.e.sound.buzz(this.burst > 4 ? 3 : 2)
+      this.e.sound.buzz(this.burst > 4 ? 3 : 2, 'crack')
       this.burst = 0
     }
     this.geometry.flush()

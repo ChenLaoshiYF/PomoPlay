@@ -143,72 +143,7 @@ export function pins(e, i) {
     },
   }
 }
-export function zip(e, i) {
-  const s = e.sound,
-    shade = skin(['#24567b', '#9c4d3c', '#714470'][i], { grain: 0.84, gloss: 0.06 }),
-    m = i === 1 ? steel('#e6c06c') : steel()
-  const rail = skin('#37343e'),
-    lines = []
-  for (const side of [-1, 1]) {
-    const fabric = mesh(e.root, new T.PlaneGeometry(1.078, 2.2, 7, 44), shade, 0, 0, -0.065)
-    const teeth = []
-    for (let k = 0; k < 30; k++) {
-      const y = 1.056 - k * 0.073 + (side === 1 ? 0.031 : 0)
-      const tooth = box(e.root, 0.129, 0.042, 0.068, 0.013, m, 0, y, 0.015, 1)
-      teeth.push({ tooth, y })
-    }
-    lines.push({ side, fabric, teeth })
-  }
-  const tab = group(e.root, 0, 0.547, 0.148)
-  box(tab, 0.334, 0.307, 0.136, 0.061, m)
-  box(tab, 0.102, 0.223, 0.078, 0.028, steel('#cdd3df'), 0, 0.009, 0.072)
-  const pull = group(tab, 0, -0.088, 0.115)
-  box(pull, 0.168, 0.372, 0.049, 0.024, m, 0, -0.186, 0)
-  box(pull, 0.087, 0.139, 0.051, 0.025, skin('#302e32'), 0, -0.26, 0)
-  let y = 0.47,
-    dest = y,
-    last = 0
-  function move(p) {
-    dest = clamp(p.y, -1, 1.055)
-  }
-  return {
-    span: 2.52,
-    down: move,
-    move,
-    tick(dt) {
-      y = damp(y, dest, 28, dt)
-      const a = (v) => 0.062 + Math.pow(Math.max(0, v - y), 1.55) * 0.291
-      for (const { side, fabric, teeth } of lines) {
-        const pos = fabric.geometry.attributes.position
-        for (let j = 0; j < pos.count; j++) {
-          const v = pos.getY(j),
-            t = (j % 8) / 7,
-            x = side === 1 ? t : 1 - t
-          pos.setX(j, side * (a(v) + 0.009 + (1.092 - a(v)) * x))
-          pos.setZ(j, 0.016 * Math.sin(x * 27 + v * 3) + 0.054 * (1 - x))
-        }
-        pos.needsUpdate = true
-        fabric.geometry.computeVertexNormals()
-        for (const { tooth, y: v } of teeth) {
-          tooth.position.x = side * a(v)
-          tooth.rotation.z = -side * Math.atan(0.449 * Math.max(0, v - y) ** 0.55)
-        }
-      }
-      tab.position.y = y
-      pull.rotation.z = damp(pull.rotation.z, clamp((dest - y) * 1.5, -0.66, 0.66), 18, dt)
-      if (Math.abs(dest - y) > 0.002) e.draw(0.16)
-      const k = Math.round(y / 0.073)
-      if (k !== last) {
-        if (last !== 0) {
-          s.play('clack', 0, 0.43, k > last ? 1.52 : 1.28)
-          s.play('sand', 0, 0.74)
-          s.buzz(1)
-        }
-        last = k
-      }
-    },
-  }
-}
+export { zip } from './fastener.js'
 function ballPool(e, i, mode) {
   const s = e.sound
   const pegs = mode === 'pegs',

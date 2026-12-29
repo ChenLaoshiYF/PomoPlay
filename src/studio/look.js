@@ -1,5 +1,6 @@
 import { T, mesh, color, V } from '../graphics.js'
 import { clamp } from '../common.js'
+import { roomLight, depthVertex, depthFragment, captureDepth } from '../lighting.js'
 // All contact distances are expressed in the local space of the working mat.
 // A light-space depth pass gives the chips, shell and filling mutual shadows.
 const vertex = `
@@ -22,24 +23,23 @@ const vertex = `
   Q=sunMatrix*world;
   gl_Position=projectionMatrix*viewMatrix*world;
  }`
-const shadowV = `void main(){
- vec4 p=vec4(position,1.);
- #ifdef USE_INSTANCING
- p=instanceMatrix*p;
- #endif
- gl_Position=projectionMatrix*modelViewMatrix*p;
-}`
-const shadowF = `void main(){
- float d=gl_FragCoord.z*255.;
- gl_FragColor=vec4(floor(d)/255.,fract(d),0.,1.);
-}`
 const common = `
  varying vec3 N,P,W,B,D,A;
  varying vec4 Q;
  uniform float scenic;
  uniform float board,style,kind,gloss,gel,grain,detail,coat,lum,hasSun,around,env;
  uniform vec3 paint,accent,tone,lightVec;
- uniform sampler2D sun,nearMap;
+ uniform sampler2D sun,nearMap,rear;
+ uniform mat4 toBoard;
+ uniform float hasRear;
+ // Depth of the last interface along the orthographic viewing ray.
+ // Camera at -5.18 looks towards +Z. Its horizontal axis is reversed.
+ float opticalLength(){
+    vec2 uv=vec2(-P.x,P.y)/5.2+.5;
+    vec2 zz=texture2D(rear,uv).rg;
+    float rearZ=(zz.r+zz.g/255.)*10.-5.;
+    return hasRear>.5?clamp(P.z-rearZ,.021,2.46):max(.03,W.z);
+ }
  float sat(float a){return clamp(a,0.,1.);}
  float hash12(vec2 v){
   vec3 a=fract(vec3(v.xyx)*vec3(.1013,.1077,.0919));a+=dot(a,a.yzx+33.33);return fract((a.x+a.y)*a.z);
@@ -75,39 +75,24 @@ const common = `
   if(hasSun<.5)return 1.;
   vec3 u=Q.xyz/Q.w*.5+.5;
   if(max(abs(u.x-.5),abs(u.y-.5))>.49)return 1.;
-  float d=u.z-.00195-.0028*(1.-angle);
-  float r=clamp((d-depthRead(u.xy))*.125,.0023,.021);
-  if(kind<-.1)r=.012;
-  float phi=hash12(floor(gl_FragCoord.xy))*6.28318;
+  float d=u.z-.00129-.00187*(1.-angle);
+  vec2 step1=vec2(.0027,0.);
+  float minD=min(depthRead(u.xy),min(min(depthRead(u.xy-step1),depthRead(u.xy+step1)),min(depthRead(u.xy+step1.yx),depthRead(u.xy-step1.yx))));
+  float gap=max(d-minD,0.);
+  float r=clamp(.0014+gap*.204,.0014,.026);
+  if(kind<-.1)r=.018+min(.016,gap*.143);
+  float phi=6.28318*fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
   vec2 stepper=vec2(cos(phi),sin(phi));
   float f=0.;
-  for(int j=0;j<12;j++){
-   float dist=sqrt((float(j)+.58)*.083);
+  float samples=kind<-.1?24.:12.;
+  for(int j=0;j<24;j++){
+   if(float(j)>=samples)break;
+   float dist=sqrt((float(j)+.5)/samples);
    float z=depthRead(u.xy+stepper*dist*r);
-   f+=smoothstep(-.0021,.0005,z-d);
+   f+=smoothstep(-.00168-r*.51,.0003,z-d+r*.57*(1.-angle));
    stepper=mat2(-.737369,.67549,-.67549,-.737369)*stepper;
   }
-  return f/12.;
- }
- float rect(vec2 p,vec2 s,float blur){
-  vec2 q=abs(p)-s;
-  return 1.-smoothstep(-blur,blur,length(max(q,0.))+min(max(q.x,q.y),0.));
- }
- vec3 studio(vec3 R,float rough){
-  vec3 a=normalize(vec3(-.51,.735,.47));
-  vec3 right=normalize(cross(a,vec3(0.,1.,0.)));
-  vec2 pos=vec2(dot(R,right),dot(R,cross(right,a)));
-  float left=rect(pos,vec2(.316,.202),.009+rough*.112)*sat(dot(R,a));
-  left*=1.-.37*(1.-smoothstep(.003,.017+rough*.034,abs(pos.x-.047)));
-  left*=1.-.21*(1.-smoothstep(.003,.012+rough*.03,abs(pos.y+.09)));
-  float strip=rect(R.xy-vec2(.814,.151),vec2(.04,.423),.012+rough*.092)*smoothstep(.05,.42,R.z);
-  float rim=rect(R.xy-vec2(.21,.869),vec2(.26,.055),.023+rough*.156)*sat(-R.z*3.);
-  float window=pow(sat(dot(R,normalize(vec3(-.72,.34,-.64)))),9.);
-  vec3 low=vec3(.53,.421,.34)*(.55+.42*noise2(R.xz*vec2(4.,12.)));
-  vec3 hdr=mix(low,vec3(.76,.825,.875),smoothstep(-.25,.69,R.y));
-  hdr*=.36+.64*smoothstep(-.46,.93,R.y);
-  hdr+=vec3(2.83,2.75,2.54)*left+vec3(1.28,1.66,1.99)*strip+vec3(2.53,2.04,1.65)*rim+vec3(.71,.925,1.08)*window;
-  return hdr;
+  return f/samples;
  }
  vec3 desk(vec2 p){
   vec2 q=p*.91+vec2(.12,.74);
@@ -136,6 +121,7 @@ const common = `
  }
 `
 const fragment =
+  roomLight +
   common +
   `
  void main(){
@@ -149,21 +135,30 @@ const fragment =
   if(kind<-.1){
    vec2 uv=W.xy/4.52+.5;
    float ao=texture2D(nearMap,uv).r;
-   vec3 b=desk(W.xy);
+   vec3 b=desk(W.xy)*mix(vec3(1.),woodTint,.33);
    float ribbon=smoothstep(.32,.83,sin(4.5*(P.x-.31*P.y)+.6))*.024;
    float shine=exp(-dot(P.xy-vec2(-.861,1.),P.xy-vec2(-.861,1.))*.48)*.1;
    float field=.974+.038*P.y-.016*P.x+ribbon-.038*dot(P.xy,P.xy);
-   vec3 col=b*max(.61,field)*mix(vec3(.698,.646,.635),vec3(1.),sh);
-   col*=1.-ao*.46*full;
+   vec3 col=b*max(.61,field)*mix(vec3(.742,.701,.678),vec3(1.),sh);
+   col*=1.-ao*.526*full;
    col+=shine*(.68+.32*sh)*vec3(1.,.964,.879);
    col+=.011*(hash12(floor(gl_FragCoord.xy))-.5);
    float opacity=1.;
    if(scenic>0.){
     // Keep the actual material, occlusion and projected shadows on the work mat.
-    float mat=1.-smoothstep(1.595,1.628,length(W.xy));
-    float occl=clamp((1.-sh)*.87+ao*full*.66,0.,1.);
-    opacity=max(mat,.04+occl*.94);
-    col=mix(vec3(.033,.026,.022),col,mat);
+    float d=length(W.xy);
+    float facingRim=dot(normalize(W.xy+vec2(1.e-5)),normalize((mat3(toBoard)*L).xy));
+    float fw=max(.0018,fwidth(d));
+    float mat=1.-smoothstep(1.613-fw,1.614+fw,d);
+    float bevel=smoothstep(1.572,1.606,d);
+    float groove=1.-smoothstep(.0018,.0046+fw,abs(d-1.542));
+    float shineLine=1.-smoothstep(.0021,.01,abs(d-1.592));
+    col*=1.+(.13*facingRim-.146)*bevel-.067*groove;
+    col+=vec3(.134,.119,.101)*shineLine*(.51+.49*facingRim);
+    float occl=clamp((1.-sh)*.74+ao*full*.61,0.,1.);
+    float ground=1.-smoothstep(1.599,1.712,length(W.xy+vec2(-.018,.017)));
+    opacity=max(mat,max(ground*.326,.015+occl*.934));
+    col=mix(vec3(.052,.039,.027),col,mat);
    }
    gl_FragColor=vec4(grade(col*lum)*opacity,opacity);return;
   }
@@ -179,62 +174,80 @@ const fragment =
   if(kind==0.){
    albedo=D;
    inner=smoothstep(.053,.921,A.x);
-   albedo=mix(albedo,clamp((albedo-.54)*1.19+.51,.0,1.),inner);
+   albedo=mix(albedo,clamp((albedo-.563)*1.414+.473,.0,1.),inner);
    shine=mix(gloss,.932,inner);
    clear=mix(gel,.651,inner);
    micro=mix(grain,.044,inner);
    occlusion=A.y;
-   high=W;
-   float swell=fb(W*4.1);
+   float swell=fb(B*4.1);
    albedo+=.055*(swell-.51);
    // Cellular pores and scuffed flecks in matte materials.
    if(micro>.13){
-    float pore=stamp(W*63.,.46,.235);
-    float flock=fb(W*38.)-.5;
+    float pore=stamp(B*52.,.46,.235);
+    float flock=fb(B*33.)-.5;
     albedo*=1.+(flock*.31-pore*.312)*micro;
-    n=normalize(n+vec3(flock,noise3(W*39.+11.)-.5,0.)*micro*.32);
+    n=normalize(n+vec3(flock,noise3(B*38.+11.)-.5,0.)*micro*.32);
    }
    if(detail==1.){
-    float k=sin(W.z*45.+swell*62.+W.x*14.+W.y*12.)*.13+.15;
+    float k=sin(B.z*45.+swell*62.+B.x*14.+B.y*12.)*.13+.15;
     albedo=mix(albedo,accent,k);
    }
    if(detail==2.){
-    vec3 cell=hash33(floor(W*212.));
+    vec3 cell=hash33(floor(B*212.));
     albedo+=smoothstep(.92,.985,cell.x)*vec3(.16,.155,.18);
    }
   }else{
    float farb=fb(B*6.);
    albedo*=1.+(farb-.53)*.088;
    if(style==1.){
-    float speck=stamp(B*28.4,.932,.188)+.61*stamp(B*44.,.91,.12);
+    float speck=stamp(B*27.3,.878,.208)+.61*stamp(B*52.,.80,.144);
+    float pore=stamp(B*97.,.361,.269);
+    albedo*=1.+.074*(fb(B*13.)-.47)-.089*pore;
+    n=normalize(n+vec3(farb-.5,noise3(B*12.)-.5,0.)*.033);
     albedo=mix(albedo,vec3(.369,.24,.146),speck*.71);
     albedo*=1.+.044*(noise3(B*72.)-.5);
    }
    if(style==2.){
+    float bloom=fb(B*19.+farb*1.32);
     albedo=mix(albedo,accent,.52*sat(B.y+.29)+.16*farb);
+    albedo=mix(albedo,vec3(1.,.961,.915),smoothstep(.41,.87,bloom)*.114);
+    shine*=.82+.26*bloom;
    }
    if(style==3.){
-    albedo+=.047*(farb-.5)+.13*stamp(B*57.,.58,.244);
+    float grit=stamp(B*43.,.38,.239);
+    albedo+=.067*(farb-.5)+.154*grit;
+    n=normalize(n+grit*(hash33(floor(B*43.))-.5)*.21);
    }
    if(style==4.){
     float t=smoothstep(.62,.785,noise3(B*4.5+.96*noise3(B*21.)));
-    albedo+=vec3(.115,.066,.047)*t;
+    float temper=fb(B*8.2+farb*2.);
+    albedo+=vec3(.092,.047,.035)*t+.069*(temper-.59);
+    shine*=.87+.24*temper;
    }
    if(style==5.){
     float t=noise3(B*8.2+farb*2.);
+    float fault=1.-smoothstep(.0,.015,abs(noise3(B*3.21+.64*t)-.487));
+    albedo+=.153*fault;
+    shine=mix(shine,.45,fault);
     albedo=mix(albedo,vec3(.95,.982,1.),.21+.47*smoothstep(.53,.68,t));
    }
    if(style==6.){
-    float b=fb(B*28.);
+    float b=fb(B*22.);
     albedo=mix(albedo,albedo*vec3(.532,.356,.208),sat(.69-1.87*(b-.23)));
-    albedo+=.18*(noise3(B*48.)-.5);
+    albedo+=.104*(noise3(B*48.)-.5)-.19*stamp(B*25.,.43,.288);
     n=normalize(n+vec3(b-.5,noise3(B*28.+33.)-.5,0.)*.65);
    }
    if(style==7.){
-    albedo+=.13*(noise3(B*119.)-.5);
+    float cell=stamp(B*42.,.11,.297);
+    albedo+=.118*(noise3(B*119.)-.5)-.119*cell;
+    n=normalize(n+cell*.255*(hash33(floor(B*42.))-.5));
    }
    if(kind==2.){
-    albedo=mix(albedo,albedo*vec3(.571,.47,.386),.61);micro=.725;shine=.089;
+    float porous=fb(B*46.);
+    vec3 fracture=mix(albedo*vec3(.59,.49,.38),albedo+vec3(.16,.14,.109),porous);
+    if(style==1.)fracture=mix(fracture,vec3(.893,.85,.75),.59);
+    if(style==3.||style==5.)fracture=mix(fracture,vec3(1.),.376);
+    albedo=fracture;micro=.675;shine=.15;
    }
    if(detail==11.){
     float dotty=exp(-23.*(B.x*B.x+B.y*B.y));
@@ -256,29 +269,61 @@ const fragment =
   float grazing=1.-facing;
   float fres=grazing*grazing*grazing;
   float wrap=sat(.51+dl*.38);
-  vec3 envColor=studio(reflect(-V,n),1.-shine);
-  vec3 bouncing=vec3(1.,.835,.69)*sat(-n.y*.74-.1);
+  vec3 envColor=room(reflect(-V,n),clamp(1.-shine+.112*micro,.063,1.),L);
+  vec3 bouncing=woodTint*vec3(1.,.835,.69)*sat(-n.y*.74-.1);
   vec3 fill=vec3(.065,.089,.129)*sat(.68*n.x+.25);
-  vec3 shaded=albedo*(lambert-.015)*mix(vec3(.612,.562,.543),vec3(1.),sh);
+  vec3 tint=mix(skyTint,keyTint,.46+.34*dl);
+  vec3 shaded=albedo*(lambert-.009)*mix(vec3(.619,.58,.564),vec3(1.),sh)*mix(vec3(1.),tint,.725);
   shaded+=fill+(bouncing*.117+vec3(.108,.099,.094)*pow(wrap,4.))*sh;
   // Thin edges transmit coloured light. Dense liquid cores are more saturated.
   vec3 sub=albedo*(.69+.229*wrap)+vec3(1.,.849,.737)*(.2*grazing+.093*pow(sat(dot(n,normalize(vec3(.54,-.69,.36)))),6.));
   shaded=mix(shaded,sub,clear*.56);
-  if(kind==0.&&gel>.66){
-    vec3 refracted=refract(-V,n,.733);
-    vec3 behind=desk(W.xy+refracted.xy*(.34+.32*W.z));
-    float transmission=(gel-.63)*1.21*sat(1.47-W.z*.47)*(1.-inner*.84);
-    shaded=mix(shaded,behind*(.24+.86*albedo),transmission);
-    shaded+=albedo*(.047*pow(grazing,2.)+.034*pow(sat(-n.y),4.));
+  if(kind==0.){
+    // Integrate Beer absorption through the two measured interfaces. The
+    // optical path grows at glancing angles and reveals wood grain in thin films.
+    float liquid=smoothstep(.467,.854,gel);
+    float transparent=max(liquid,inner*.34);
+    if(transparent>.03){
+      vec3 ray=refract(-V,n,.714);
+      float path=opticalLength()/max(.69,-ray.z);
+      vec3 inMat=mat3(toBoard)*ray;
+      vec2 sampleAt=W.xy+inMat.xy*path;
+      vec3 floorColor=desk(sampleAt)*mix(vec3(1.),woodTint,.31);
+      vec3 sigma=vec3(.084)+2.28*pow(max(vec3(.0),1.-albedo),vec3(1.24));
+      vec3 pass=exp(-sigma*path*1.44);
+      float edge=smoothstep(.02,.346,path);
+      float caustic=pow(sat(-n.y+.31*n.x),6.)*sqrt(edge);
+      vec3 scatter=albedo*(.346+.505*wrap+.27*caustic);
+      vec3 transmitted=floorColor*pass*(.65+.32*sh)+scatter*(1.-pass)*.526;
+      transmitted+=albedo*(.073+.202*caustic+.099*grazing)*edge;
+      transmitted*=1.-.136*smoothstep(.53,1.46,path);
+      shaded=mix(shaded,transmitted,transparent*(.92-.47*inner));
+      shaded+=mix(vec3(1.),albedo,.548)*(.144*caustic+.063*fres)*transparent;
+      shine=max(shine,transparent*.881);
+    }
+    // Closed air pockets move with the material. A small opposing glint and
+    // dark meniscus keep inclusions distinct from opaque white dots.
+    float air=clamp(A.z,0.,1.);
+    if(air>.003||liquid>.19){
+      vec3 cell=B*(17.+7.*micro);
+      vec3 seed=hash33(floor(cell));
+      vec3 z=fract(cell)-(.243+seed*.514);
+      float radius=.095+.072*seed.z+.08*air;
+      float r=length(z)/radius;
+      float gate=smoothstep(.83-.59*air,.892-.59*air,hash3(floor(cell)));
+      float dark=smoothstep(.47,.72,r)*(1.-smoothstep(.72,1.22,r));
+      float flash=1.-smoothstep(.12,.56,length(z.xy/radius-vec2(-.27,.38)));
+      shaded+=gate*(.57+.43*sh)*((.5*flash+.07)*(1.-smoothstep(.55,.97,r))-.195*dark);
+    }
   }
   if(kind==0.&&detail==1.){
-    vec3 iri=.6+.4*cos(6.28318*(vec3(.01,.37,.68)+facing*.73+noise3(W*12.)*.135));
+    vec3 iri=.6+.4*cos(6.28318*(vec3(.01,.37,.68)+facing*.73+noise3(B*12.)*.135));
     shaded=mix(shaded,iri,.12+.32*grazing);
     shaded*=.81+.23*envColor;
   }
-  float highlight=pow(sat(dot(n,normalize(V+L))),8.+shine*82.);
-  shaded+=highlight*(.074+.094*shine)*sh;
-  shaded+=envColor*(.008+.136*shine*shine+(.058+.171*shine)*fres)*(.47+.53*sh);
+  float highlight=pow(sat(dot(n,normalize(V+L))),8.+shine*143.);
+  shaded+=highlight*(.046+.068*shine)*sh;
+  shaded+=envColor*(.004+.061*shine*shine+(.041+.185*shine)*fres)*(.341+.659*sh);
   shaded+=vec3(.091,.089,.081)*pow(grazing,2.)*(1.-micro*.62);
   shaded+=(fine*.083+(grain3.x+grain3.y)*.076)*micro;
   shaded*=1.-.35*max(occlusion,0.)-.053*rimmark;
@@ -295,7 +340,11 @@ export class Atmos {
     this.e = e
     this.parent = parent
     this.camera = new T.OrthographicCamera(-2.92, 2.92, 2.92, -2.92, 0.25, 11)
-    this.depth = new T.ShaderMaterial({ vertexShader: shadowV, fragmentShader: shadowF, side: T.DoubleSide })
+    this.depth = new T.ShaderMaterial({
+      vertexShader: depthVertex,
+      fragmentShader: depthFragment,
+      side: T.DoubleSide,
+    })
     this.lamp = V(-0.526, 0.792, 0.711).normalize()
     const r = e.prefs.quality === 1 ? 512 : 1024
     this.map = new T.WebGLRenderTarget(r, r, {
@@ -303,12 +352,25 @@ export class Atmos {
       minFilter: T.NearestFilter,
       generateMipmaps: false,
     })
+    const d = r === 512 || innerWidth < 680 ? 384 : 640
+    this.back = new T.OrthographicCamera(-2.6, 2.6, 2.6, -2.6, 0.18, 10.18)
+    this.back.position.z = -5.18
+    this.back.lookAt(0, 0, 0)
+    this.back.layers.set(1)
+    this.rear = new T.WebGLRenderTarget(d, d, {
+      magFilter: T.LinearFilter,
+      minFilter: T.LinearFilter,
+      generateMipmaps: false,
+    })
     this.contact = new T.DataTexture(new Uint8Array(128 * 128 * 4), 128, 128, T.RGBAFormat)
     this.contact.minFilter = this.contact.magFilter = T.LinearFilter
     this.contact.needsUpdate = true
     this.all = []
     this.common = {
+      ...e.rig?.probe,
       sun: { value: this.map.texture },
+      rear: { value: this.rear.texture },
+      hasRear: { value: 0 },
       nearMap: { value: this.contact },
       sunMatrix: { value: new T.Matrix4() },
       toBoard: { value: new T.Matrix4() },
@@ -360,7 +422,7 @@ export class Atmos {
       u.accent.value = color(c.second)
       if (p) {
         u.gloss.value = clamp(p[13] * (0.63 + 0.76 * c.glow))
-        u.gel.value = p[14]
+        u.gel.value = c.gel === 'sticky' ? 0.845 : p[14]
         u.grain.value = p[15]
       }
       u.detail.value = c.gel === 'pearl' ? 1 : c.gel === 'ice' ? 2 : 0
@@ -378,6 +440,8 @@ export class Atmos {
     if (params) this.cfg = params
     this.common.tone.value = color(boards[c.table])
     this.common.board.value = c.table
+    this.common.hasRear.value =
+      ['sticky', 'jelly', 'water', 'elastic', 'custard', 'ice'].includes(c.gel) || c.core > 0.01 ? 1 : 0
     this.common.lum.value = [1, 0.967, 0.958, 1.039][c.light] || 1
     this.lamp
       .set(
@@ -426,26 +490,18 @@ export class Atmos {
     light.lookAt(0, 0, 0)
     light.updateMatrixWorld(true)
     this.common.sunMatrix.value.multiplyMatrices(light.projectionMatrix, light.matrixWorldInverse)
-    const old = renderer.getRenderTarget(),
-      alpha = renderer.getClearAlpha(),
-      col = renderer.getClearColor(new T.Color())
     try {
       this.base.visible = false
-      e.scene.overrideMaterial = this.depth
-      renderer.setRenderTarget(this.map)
-      renderer.setClearColor(0xffffff, 1)
-      renderer.clear()
-      renderer.render(e.scene, light)
+      captureDepth(renderer, e.scene, light, this.depth, this.map)
+      if (this.common.hasRear.value) captureDepth(renderer, e.scene, this.back, this.depth, this.rear)
     } finally {
-      e.scene.overrideMaterial = null
       this.base.visible = true
-      renderer.setRenderTarget(old)
-      renderer.setClearColor(col, alpha)
     }
   }
   dispose() {
     this.depth.dispose()
     this.map.dispose()
+    this.rear.dispose()
     this.contact.dispose()
   }
 }
@@ -461,18 +517,23 @@ export class ClaySurface {
     attach('normal', 3)
     attach('pigment', 6)
     attach('part', 9)
+    this.reference = new T.BufferAttribute(batch.reference, 3).setUsage(T.DynamicDrawUsage)
+    g.setAttribute('localPoint', this.reference)
     this.indices = new T.BufferAttribute(batch.index, 1).setUsage(T.DynamicDrawUsage)
     g.setIndex(this.indices)
     g.setDrawRange(0, 0)
     g.boundingSphere = new T.Sphere(V(0, 0, 0.92), 3.4)
     this.mesh = mesh(parent, g, look.shader(0, c, 'body'))
+    this.mesh.visible = false
     this.mesh.frustumCulled = false
+    this.mesh.layers.enable(1)
   }
   update() {
     const b = this.batch
     b.extract()
     for (const [a, num] of [
       [this.verts, b.nv * 12],
+      [this.reference, b.nv * 3],
       [this.indices, b.ni],
     ]) {
       a.clearUpdateRanges?.()
@@ -481,6 +542,7 @@ export class ClaySurface {
     }
     this.geo.userData.liveVertices = b.nv
     this.geo.setDrawRange(0, b.ni)
+    this.mesh.visible = b.ni > 0
     this.look.height(b)
   }
 }

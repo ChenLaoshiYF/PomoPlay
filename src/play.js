@@ -1,20 +1,31 @@
-import { clamp, tau, damp, mix, grad, disc, rounded, nearLine, rand } from './common.js'
-import { tile, palette, shuffle } from './puzzle.js'
+import { clamp, tau, damp } from './common.js'
+import { palette, shuffle } from './puzzle.js'
+import {
+  bead,
+  board,
+  plank as layer,
+  rope,
+  pin,
+  sortingTray,
+  wallFinish,
+  target,
+  trayBase,
+} from './joinery.js'
 export function tower(e, i) {
   const s = e.sound,
     pieces = [],
     drop = []
-  let x = -0.68,
-    y = 0,
+  let x = -0.538,
+    load = 0,
     camera = 0,
     direction = 1,
     waiting = 0
   function init() {
     pieces.length = 0
     pieces.push({ x: 0, y: -0.835, w: 1.52, c: palette[1] })
-    x = -0.68
+    x = -0.538
     camera = 0
-    y = 0
+    load = 0
     waiting = 0
   }
   init()
@@ -29,7 +40,7 @@ export function tower(e, i) {
       r = Math.min(t.x + w / 2, x + w / 2)
     const col = palette[(n + 1) % 8]
     if (r - l < 0.044) {
-      drop.push({ x, y: t.y + 0.186, w, c: col, v: 0, angle: 0 })
+      drop.push({ x, y: t.y + 0.186, w, c: col, v: 0, spin: direction * 2, angle: 0 })
       s.play('thud', x, 0.73)
       waiting = 0.67
       e.hint('搭到了 ' + (n - 1) + ' 层 · 这一块再试一次')
@@ -37,21 +48,24 @@ export function tower(e, i) {
     }
     if (w - r + l > 0.01) {
       const over = x < t.x ? l - (w - r + l) / 2 : r + (w - r + l) / 2
-      drop.push({ x: over, y: t.y + 0.186, w: w - r + l, c: col, v: 0, angle: 0 })
+      drop.push({
+        x: over,
+        y: t.y + 0.186,
+        w: w - r + l,
+        c: col,
+        v: 0,
+        spin: -Math.sign(x - t.x) * (2.66 + 1.39 * (1 - Math.min(1, w - r + l))),
+        angle: 0,
+      })
     }
     pieces.push({ x: (l + r) / 2, y: t.y + 0.186, w: r - l, c: col })
-    x = (n % 2 ? -1 : 1) * 0.921
+    load = 1
+    x = (n % 2 ? -1 : 1) * Math.min(0.921, 1.281 - (r - l) * 0.5)
     direction = n % 2 ? 1 : -1
     s.play('clack', x, 0.88, 1.034)
     s.buzz(1)
     e.hint(n + ' 层' + (t.x === (l + r) / 2 ? ' · 完美对齐' : ' · 轻点继续'))
     if (pieces.length > 1 && top().w < 0.166) top().w = 0.166
-  }
-  function layer(c, x, y, w, col) {
-    tile(c, x, y, w, 0.172, col, 0.032)
-    c.fillStyle = '#ffffff40'
-    rounded(c, x - w / 2 + 0.02, y + 0.041, w - 0.04, 0.021, 0.008)
-    c.fill()
   }
   return {
     span: 2.71,
@@ -61,6 +75,8 @@ export function tower(e, i) {
         x = 0.032 * j
         down()
       }
+      drop.length = 0
+      load = 0
     },
     paint(c, dt) {
       e.draw(0.08)
@@ -68,21 +84,22 @@ export function tower(e, i) {
       const t = top()
       camera = damp(camera, Math.max(0, t.y - 0.441), 8, dt)
       x += direction * dt * [0.69, 1.11, 1.71][i]
-      const limit = 1.27 - t.w * 0.38
+      load *= Math.exp(-dt * 21)
+      const limit = 1.281 - t.w * 0.5
       if (Math.abs(x) > limit) {
         direction = -Math.sign(x)
         x = limit * Math.sign(x)
       }
-      tile(c, 0, -1.004, 2.249, 0.162, '#89745d')
+      layer(c, 0, -1.019 - camera, 2.249, '#bd7e45', true)
       c.save()
-      c.translate(0, -camera)
+      c.translate(0, -camera - 0.023 * load)
       for (const b of pieces.slice(-17)) layer(c, b.x, b.y, b.w, b.c)
       if (waiting <= 0) layer(c, x, t.y + 0.186, t.w, palette[(pieces.length + 1) % 8])
       for (let j = drop.length - 1; j >= 0; j--) {
         const a = drop[j]
         a.v -= dt * 5
         a.y += a.v * dt
-        a.angle -= Math.sign(a.x) * dt * 2
+        a.angle += a.spin * dt
         c.save()
         c.translate(a.x, a.y)
         c.rotate(a.angle)
@@ -141,9 +158,11 @@ export function maze(e, i) {
     }
   }
   carve()
+  let fixed
   function down(p) {
     if (done) {
       carve()
+      fixed = null
       e.hint('第 ' + round + ' 座迷宫 · 滚向绿色终点')
       return
     }
@@ -191,40 +210,34 @@ export function maze(e, i) {
       y = damp(y, ball[1], 36, dt)
     },
     paint(c) {
-      tile(c, 0, 0, 2.298, 2.298, '#9e6c49', 0.091)
-      tile(c, 0, 0, 2.155, 2.155, '#ffdd9f', 0.028)
-      c.save()
-      c.translate(-1.065, 1.065)
-      c.scale(u, -u)
-      const q = n - 0.5
-      disc(c, q, q, 0.327, '#438567')
-      disc(c, q, q, 0.172, '#c3f2c2')
-      c.lineWidth = 0.104
-      c.strokeStyle = '#875638'
-      c.lineCap = 'round'
-      c.beginPath()
-      for (let k = 0; k < walls.length; k++) {
-        const [a, b] = position(k),
-          w = walls[k]
-        if (w & 1) {
-          c.moveTo(a + 1, b)
-          c.lineTo(a + 1, b + 1)
-        }
-        if (w & 2) {
-          c.moveTo(a, b + 1)
-          c.lineTo(a + 1, b + 1)
-        }
-      }
-      c.moveTo(0, n)
-      c.lineTo(0, 0)
-      c.lineTo(n, 0)
-      c.stroke()
-      const g = c.createRadialGradient(x + 0.39, y + 0.375, 0.01, x + 0.5, y + 0.5, 0.326)
-      g.addColorStop(0, '#fff9c3')
-      g.addColorStop(0.46, '#fc7160')
-      g.addColorStop(1, '#953423')
-      disc(c, x + 0.5, y + 0.5, 0.318, g)
-      c.restore()
+      if (!fixed)
+        fixed = trayBase(e, (f) => {
+          board(f, 'maze')
+          f.save()
+          f.translate(-1.065, 1.065)
+          f.scale(u, -u)
+          target(f, n - 0.5)
+          const path = new Path2D()
+          for (let k = 0; k < walls.length; k++) {
+            const [a, b] = position(k),
+              w = walls[k]
+            if (w & 1) {
+              path.moveTo(a + 1, b)
+              path.lineTo(a + 1, b + 1)
+            }
+            if (w & 2) {
+              path.moveTo(a, b + 1)
+              path.lineTo(a + 1, b + 1)
+            }
+          }
+          path.moveTo(0, n)
+          path.lineTo(0, 0)
+          path.lineTo(n, 0)
+          wallFinish(f, path)
+          f.restore()
+        })
+      fixed(c)
+      bead(c, -1.065 + (x + 0.5) * u, 1.065 - (y + 0.5) * u, 0.319 * u, '#df492f', 0, false)
     },
     state: () => ({ walls, ball, done }),
   }
@@ -235,6 +248,7 @@ function cross(a, b, c) {
 export function knot(e, i) {
   const s = e.sound,
     n = [5, 7, 10][i]
+  const base = trayBase(e, (c) => board(c, 'rope'))
   let points = [],
     done = false,
     knots = 0,
@@ -273,6 +287,8 @@ export function knot(e, i) {
     if (!t.o || done) return
     const next = { x: clamp(t.x, -1.046, 1.046), y: clamp(t.y, -1.046, 1.046) }
     if (points.some((p) => p !== t.o && Math.hypot(p.x - next.x, p.y - next.y) < 0.19)) return
+    const vel = (next.x - t.o.x) * 5 + (next.y - t.o.y) * 2.1
+    t.o.speed = clamp(vel, -0.82, 0.82)
     Object.assign(t.o, next)
     const before = knots
     compute()
@@ -289,10 +305,15 @@ export function knot(e, i) {
         init()
         return
       }
-      t.o = points.find((p) => Math.hypot(t.x - p.x, t.y - p.y) < 0.16)
+      t.o = points.find((p) => !p.held && Math.hypot(t.x - p.x, t.y - p.y) < 0.16)
+      if (t.o) t.o.held = true
     },
     move,
     up(t) {
+      if (t.o) {
+        t.o.held = false
+        e.draw(0.56)
+      }
       if (!done && !knots && t.o) {
         done = true
         e.hint('第 ' + round + ' 轮解开了 · 轻点再来一轮')
@@ -300,22 +321,29 @@ export function knot(e, i) {
         s.buzz(2)
       }
     },
-    paint(c) {
+    paint(c, dt) {
+      base(c)
+      for (const p of points) {
+        p.lift = damp(p.lift || 0, p.held ? 1 : 0, 31, dt)
+        if (e.prefs.gentle) {
+          p.sag = p.speed = 0
+          continue
+        }
+        let v = p.speed || 0,
+          z = p.sag || 0
+        for (let k = 0; k < 4; k++) {
+          v -= (1576 * z + 17 * v) * dt * 0.25
+          z += v * dt * 0.25
+        }
+        p.speed = v
+        p.sag = z
+      }
       for (let j = 0; j < n; j++) {
         const p = points[j],
           q = points[(j + 1) % n]
-        c.beginPath()
-        c.lineWidth = 0.026
-        c.strokeStyle = p.crossed ? '#df614c' : '#459187'
-        c.moveTo(p.x, p.y)
-        c.lineTo(q.x, q.y)
-        c.stroke()
+        rope(c, p, q, p.sag - 0.8 * q.sag)
       }
-      for (const p of points) {
-        disc(c, p.x, p.y - 0.017, 0.103, '#49706368')
-        disc(c, p.x, p.y, 0.103, '#fff9e8')
-        disc(c, p.x, p.y, 0.074, grad(c, p.x, p.y + 0.069, p.x, p.y - 0.069, '#7ad1b1', '#327a68'))
-      }
+      for (const p of points) pin(c, p)
     },
   }
 }
@@ -324,6 +352,7 @@ export function organizer(e, i) {
     s = e.sound,
     w = 2.08 / n,
     x = (j) => (j - (n - 1) / 2) * w
+  const base = trayBase(e, (c) => sortingTray(c, n, w, x))
   let tokens = [],
     round = 0,
     done = false
@@ -343,8 +372,8 @@ export function organizer(e, i) {
   init()
   function drag(t) {
     if (t.token) {
-      t.token.x = t.x
-      t.token.y = t.y
+      t.token.x = t.x + (t.token.dx || 0)
+      t.token.y = t.y + (t.token.dy || 0)
     }
   }
   return {
@@ -358,6 +387,8 @@ export function organizer(e, i) {
       t.token = tokens.find((q) => !q.placed && !q.held && Math.hypot(q.x - t.x, q.y - t.y) < 0.202)
       if (t.token) {
         t.token.held = true
+        t.token.dx = clamp(t.token.x - t.x, -0.085, 0.085)
+        t.token.dy = clamp(t.token.y - t.y, -0.085, 0.085)
         s.buzz(1)
       }
     },
@@ -381,28 +412,14 @@ export function organizer(e, i) {
       e.draw(0.46)
     },
     paint(c, dt) {
-      tile(c, 0, 0, 2.282, 2.233, '#d0ad80', 0.102)
-      for (let j = 0; j < n; j++) {
-        tile(c, x(j), 0.565, w - 0.055, 0.928, palette[j], 0.076)
-        tile(c, x(j), 0.565, w - 0.103, 0.877, '#FFFFFF65', 0.058)
-      }
-      tile(c, 0, -0.555, 2.106, 0.962, '#f2d8b5', 0.089)
+      base(c)
       for (const q of tokens.slice().sort((a, b) => Number(!!a.held) - Number(!!b.held))) {
         if (!q.held) {
           q.x = damp(q.x, q.ox, 21, dt)
           q.y = damp(q.y, q.oy, 21, dt)
         }
-        const r = q.held ? 0.156 : 0.13
-        disc(c, q.x, q.y - 0.029, r, '#7959346b')
-        const g = c.createRadialGradient(q.x - 0.05, q.y + 0.061, 0, q.x, q.y, r)
-        g.addColorStop(0, '#fffff5')
-        g.addColorStop(0.4, palette[q.k])
-        g.addColorStop(0.998, palette[q.k])
-        disc(c, q.x, q.y, r, g)
-        c.strokeStyle = '#251d232b'
-        c.lineWidth = 0.009
-        c.stroke()
-        disc(c, q.x, q.y, 0.034, '#653d3375')
+        q.lift = damp(q.lift || 0, q.held ? 1 : 0, 29, dt)
+        bead(c, q.x, q.y, 0.129 + 0.023 * q.lift, palette[q.k], q.lift)
       }
     },
   }

@@ -1,5 +1,6 @@
 import { clamp, seeded, rand, tau, grad, surface, disc, rounded, damp } from './common.js'
 
+import { snowVillage, reefFish, globeLens, brassBase } from './diorama.js'
 function oval(c, x, y, w, h, fill, angle = 0) {
   c.beginPath()
   c.ellipse(x, y, w, h, angle, 0, tau)
@@ -213,42 +214,8 @@ function miniature(i) {
     rng = seeded(1029)
   c.translate(350, 350)
   c.scale(350, -350)
-  function fir(x, y, s) {
-    c.save()
-    c.translate(x, y)
-    c.scale(s, s)
-    c.fillStyle = '#473237'
-    c.fillRect(-0.04, 0, 0.08, 0.55)
-    for (let j = 0; j < 4; j++) {
-      const a = j * 0.185 + 0.15,
-        r = 0.29 - j * 0.046
-      polygon(c, j % 2 ? '#24515c' : '#123c49', -r, a, 0, a + 0.378, r, a)
-      polygon(c, '#e3f1ff', -r * 0.75, a + 0.1, 0, a + 0.39, r * 0.76, a + 0.1, 0, a + 0.16)
-    }
-    c.restore()
-  }
   if (!i) {
-    oval(c, 0, -0.79, 0.86, 0.28, grad(c, 0, -0.54, 0, -0.9, '#fff9f7', '#abc5eb'))
-    fir(-0.45, -0.63, 0.91)
-    fir(-0.74, -0.69, 0.53)
-    fir(0.57, -0.66, 0.64)
-    c.fillStyle = grad(c, -0.4, 0, 0.31, 0, '#582d28', '#ab6039')
-    c.fillRect(-0.33, -0.528, 0.68, 0.434)
-    c.fillStyle = '#a16051'
-    c.fillRect(0.208, 0.01, 0.089, 0.24)
-    polygon(c, '#472d32', -0.452, -0.18, 0, 0.25, 0.46, -0.18)
-    polygon(c, '#eff8ff', -0.487, -0.15, 0, 0.305, 0.49, -0.15, 0.41, -0.17, 0, 0.156, -0.402, -0.173)
-    for (const x of [-0.263, 0.124])
-      for (let k = 0; k < 4; k++) {
-        c.fillStyle = '#ffc660'
-        c.fillRect(x + (k % 2) * 0.078, -0.413 + Math.floor(k * 0.5) * 0.094, 0.064, 0.079)
-      }
-    c.fillStyle = '#521f22'
-    c.fillRect(-0.072, -0.531, 0.15, 0.288)
-    disc(c, 0.041, -0.391, 0.014, '#ffe18a')
-    oval(c, 0, -0.698, 0.68, 0.18, grad(c, 0, -0.53, 0, -0.81, '#ffffff', '#a1c0dd'))
-    disc(c, 0.232, 0.555, 0.137, '#fff8d2')
-    disc(c, 0.296, 0.596, 0.119, '#224567')
+    snowVillage(c, rng)
   } else if (i === 1) {
     oval(c, 0, -0.78, 0.93, 0.281, grad(c, 0, -0.55, 0, -0.87, '#9cb071', '#405f53'))
     const branch = (x, y, w, h, a, n) => {
@@ -256,7 +223,7 @@ function miniature(i) {
         v = y + Math.cos(a) * h
       c.lineCap = 'round'
       c.lineWidth = w
-      c.strokeStyle = n > 2 ? '#6c4436' : '#814343'
+      c.strokeStyle = grad(c, x - w * 0.5, y, x + w * 0.5, y, '#a66951', '#6c4436', '#412226')
       c.beginPath()
       c.moveTo(x, y)
       c.lineTo(u, v)
@@ -275,6 +242,28 @@ function miniature(i) {
       for (const s of [-1, 1]) branch(u, v, w * 0.68, h * 0.73, a + s * (0.24 + 0.62 * rng()), n - 1)
     }
     branch(-0.06, -0.639, 0.117, 0.373, 0.17, 5)
+    for (let i = 0; i < 1450; i++) {
+      const x = (rng() - 0.5) * 1.511,
+        z = rng() - 0.49
+      if ((x * x) / 0.431 + (z + 0.17 * x) ** 2 / 0.221 > 1) continue
+      const y = z * 0.75 + 0.31
+      if (y < 0.034 && Math.abs(x) < 0.24) continue
+      const r = 0.004 + 0.013 * rng()
+      oval(c, x, y, r * 1.37, r, rng() * tau, ['#ffb6cbce', '#d6417572', '#ffe0e9e0', '#fff5ecdf'][i % 4])
+    }
+    for (let i = 0; i < 940; i++) {
+      const x = 1.58 * rng() - 0.79,
+        y = -0.52 - 0.147 * x * x - 0.26 * rng()
+      oval(
+        c,
+        x,
+        y,
+        0.002 + 0.009 * rng(),
+        0.002 + 0.017 * rng(),
+        rng() - 0.5,
+        i % 2 ? '#64824283' : '#e3eb9747',
+      )
+    }
     for (let k = 0; k < 19; k++) oval(c, rng() * 1.02 - 0.51, -0.636 - rng() * 0.11, 0.022, 0.011, '#ffbdd0')
   } else {
     oval(c, 0, -0.803, 0.86, 0.245, grad(c, 0, -0.55, 0, -0.9, '#efd2a3', '#9b7c6a'))
@@ -283,12 +272,27 @@ function miniature(i) {
       const y = -0.61
       const d = 0.22 + 0.45 * rng()
       c.strokeStyle = ['#286861', '#379c87', '#a5d878'][k % 3]
-      c.lineWidth = 0.026
-      c.lineCap = 'round'
+      const lean = 0.411 * (rng() - 0.5),
+        col = c.strokeStyle
+      c.fillStyle = grad(c, x, y, x, y + d, '#143d3d', col, '#aacc73')
+      c.beginPath()
+      c.moveTo(x - 0.009, y)
+      c.bezierCurveTo(x - 0.172, y + 0.31 * d, x + 0.07, y + 0.52 * d, x + lean, y + d)
+      c.bezierCurveTo(x + 0.128, y + 0.55 * d, x - 0.102, y + 0.21 * d, x + 0.023, y)
+      c.fill()
       c.beginPath()
       c.moveTo(x, y)
-      c.bezierCurveTo(x - 0.14, y + 0.25 * d, x + 0.093, y + 0.57 * d, x, y + d)
+      c.bezierCurveTo(x - 0.137, y + 0.27 * d, x + 0.1, y + 0.56 * d, x + lean, y + d)
+      c.strokeStyle = '#e3f4b363'
+      c.lineWidth = 0.004
       c.stroke()
+    }
+    for (let k = 0; k < 366; k++) {
+      const x = rng() * 1.623 - 0.811,
+        y = -0.571 - 0.23 * rng() - 0.136 * x * x,
+        r = 0.003 + 0.023 * rng()
+      oval(c, x, y, r * 1.16, r, 0.53 * rng(), ['#fff8d0', '#9c835e', '#ba7953', '#e1b473'][k % 4])
+      oval(c, x - r * 0.25, y + r * 0.39, r * 0.52, r * 0.34, 0.38, '#fcfbd68f')
     }
     for (let k = 0; k < 25; k++)
       oval(c, rng() * 1.04 - 0.52, -0.702 + rng() * 0.13, 0.035 * rng() + 0.014, 0.025, '#eac18d')
@@ -300,6 +304,7 @@ export function globe(e, i) {
   e.sound.prime(4)
   const rng = seeded(774 + i),
     deco = miniature(i),
+    reflection = globeLens(e),
     low = e.prefs.quality === 1
   const flakes = Array.from({ length: (i === 0 ? 470 : i === 1 ? 219 : 135) * (low ? 0.7 : 1) }, () => {
     let x, y, z
@@ -382,8 +387,11 @@ export function globe(e, i) {
           q.x = rand(-0.46, 0.46)
           q.z = rand(-0.32, 0.32)
         }
-        if (i !== 2 && q.y < -0.762) {
-          q.y = -0.762
+        const floor = -0.753 + 0.101 * Math.sin(q.f * 3.17) + 0.036 * q.x * q.x
+        if (i !== 2 && q.y < floor) {
+          q.y = floor
+          q.dx *= 0.816
+          q.dz *= 0.816
           q.dy = Math.abs(q.dy) * 0.19
         }
       }
@@ -427,25 +435,14 @@ export function globe(e, i) {
           c.scale(1, -1)
           c.drawImage(deco, -1.043, -1.043, 2.086, 2.086)
           c.restore()
-          if (i === 2)
-            for (let k = 0; k < 4; k++) {
-              const t = time * (0.65 + k * 0.064) + k * 1.88
-              c.save()
-              c.translate(Math.sin(t) * 0.558, 0.19 + Math.sin(t * 0.38 + k * 1.24) * 0.35)
-              c.scale(Math.cos(t) < 0 ? -1 : 1, 1)
-              const f = k % 2 ? '#f6c55a' : '#ff8664'
-              polygon(c, f, -0.08, 0, -0.219, 0.092, -0.209, -0.089)
-              oval(c, 0, 0, 0.17, 0.087, f)
-              oval(c, 0.04, 0, 0.028, 0.08, '#fff5e0')
-              disc(c, 0.108, 0.022, 0.019, '#201d1b')
-              c.restore()
-            }
+          if (i === 2) for (let k = 0; k < 4; k++) reefFish(c, time, k)
         }
         for (const q of flakes) {
           if (+(q.z >= 0) !== layer) continue
           const r = q.r * (1 + q.z * 0.24)
-          const x = q.x * 1.034,
-            y = q.y * 1.034
+          const scale = 1.099 - 0.086 * (q.x * q.x + q.y * q.y) + 0.044 * q.z
+          const x = q.x * scale,
+            y = q.y * scale
           if (i === 0) disc(c, x, y, r, layer ? '#fffffff0' : '#e6f5ff99')
           else if (i === 1)
             oval(
@@ -473,17 +470,9 @@ export function globe(e, i) {
       rim.addColorStop(0.98, '#3f495fbd')
       rim.addColorStop(1, '#f3fffffc')
       disc(c, 0, 0, 1.07, rim)
-      oval(c, -0.545, 0.661, 0.321, 0.089, '#ffffffe5', 0.684)
-      oval(c, -0.823, 0.267, 0.151, 0.036, '#ffffffb8', 1.216)
-      oval(c, 0.778, 0.385, 0.33, 0.057, '#ffffff7a', -1.1)
+      reflection(c, tilt)
       c.restore()
-      c.fillStyle = wood
-      c.fillRect(-0.77, -1.141, 1.54, 0.269)
-      oval(c, 0, -0.872, 0.786, 0.099, wood)
-      rounded(c, -0.804, -0.952, 1.61, 0.073, 0.032)
-      c.fillStyle = gilt
-      c.fill()
-      for (let j = -4; j <= 4; j++) disc(c, j * 0.149, -1.052, 0.014 + (4 - Math.abs(j)) * 0.004, gilt)
+      brassBase(c, gilt, wood)
     },
     flakes,
   }

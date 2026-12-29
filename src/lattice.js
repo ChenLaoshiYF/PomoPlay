@@ -77,6 +77,23 @@ const X = 13,
   Ys = X * 3,
   Zs = Ys * Y
 const offsets = [0, 3, Ys, Ys + 3, Zs, Zs + 3, Zs + Ys, Zs + Ys + 3]
+// Overlapping finger pads share the same patch of material. Fading this
+// interaction out at one pad diameter leaves distinct prints on a pinch.
+function loadShare(p, touches) {
+  if (touches.length < 2) return 1
+  let overlap = 0
+  for (const q of touches) {
+    if (p === q) continue
+    const x = (p.pressX ?? p.x) - (q.pressX ?? q.x)
+    const y = (p.pressY ?? p.y) - (q.pressY ?? q.y)
+    const z = p.z - q.z
+    const reach = 0.252 * ((p.wide || 1) + (q.wide || 1))
+    const f = 1 - (x * x + y * y + z * z) / (reach * reach)
+    if (f > 0) overlap += f * f * (q.f / Math.max(0.08, p.f, q.f))
+  }
+  return 1 / (1 + 0.89 * overlap)
+}
+
 export class Lattice {
   constructor(mat = 'mochi') {
     this.mat = materials[mat]
@@ -89,6 +106,8 @@ export class Lattice {
     this.softness = 1
     this.speed = 1
     this.energy = 0
+    this.dents = []
+    this.floor = null
     this.t = 0
     let i = 0,
       cell = [],
@@ -108,12 +127,12 @@ export class Lattice {
     this.cells = new Uint16Array(cell)
     this.edges = new Uint16Array(edges)
   }
-  bind(points) {
-    const weights = new Float32Array(points.length * 9),
-      index = new Uint16Array(weights.length)
-    const ax = Array(3),
-      ay = Array(3),
-      az = Array(3)
+  bind(points, reusable) {
+    const weights = reusable?.weights ?? new Float32Array(points.length * 9),
+      index = reusable?.index ?? new Uint16Array(weights.length)
+    const ax = reusable?.ax ?? Array(3),
+      ay = reusable?.ay ?? Array(3),
+      az = reusable?.az ?? Array(3)
     const coeff = (v, size, a) => {
       const u = clamp(v / step + (size - 1) * 0.5, 0.5001, size - 1.5001),
         i = Math.round(u),
@@ -135,7 +154,7 @@ export class Lattice {
             index[j++] = (x + a) * 3 + (y + b) * Ys + (z + c) * Zs
           }
     }
-    return { weights, index, points: Float32Array.from(points) }
+    return reusable ?? { weights, index, points: Float32Array.from(points), ax, ay, az }
   }
   deform(binding, out, crease) {
     const { weights, index, points } = binding,
@@ -152,6 +171,45 @@ export class Lattice {
         y += w * d[id + 1]
         z += w * d[id + 2]
       }
+      // Resolve contact smaller than one cage cell in material space. The
+      // broad, shallower lobe returns displaced gel to the fingertip rim.
+      let print = 0,
+        total = 0
+      for (const t of this.dents) {
+        const u = points[i] - t.x,
+          v = points[i + 1] - t.y,
+          w = points[i + 2] - t.z
+        const d2 = (u * u) / t.aspect + v * v * t.aspect
+        if (d2 > t.limit) continue
+        const q = d2 * t.inv
+        const broad = Math.exp(-q * 0.39),
+          center = Math.exp(-q * 1.88)
+        const outward = t.depth * broad * (0.45 + 0.62 * this.mat.bulk)
+        const fold = (1 - center) * broad * t.depth
+        const friction = t.fx * u + t.fy * v
+        // Transmit pressure into the pad over a finite depth. Normalize
+        // across a whole column, including old impressions without a hand.
+        const dip = t.depth * (0.207 * broad - center) + fold * friction * 0.61
+        total += Math.abs(dip)
+        const h = Math.max(0, 1 - Math.abs(w) / 0.78)
+        const weight = h * h * (3 - 2 * h)
+        print += dip * weight
+        x += (u * outward + t.fx * center * t.depth * 0.084) * weight
+        y += (v * outward + t.fy * center * t.depth * 0.084) * weight
+      }
+      // The steepest smoothstep gradient is 1.5 / 0.78. Even a very
+      // thin part retains a positive depth gradient after compression.
+      z += total > 0.197 ? (print * 0.197) / total : print
+      if (this.floor != null) {
+        const height = points[i + 1] + y + 0.235 * (points[i + 2] + z)
+        const penetration = this.floor - height
+        if (penetration > 0) {
+          // A no-penetration floor and friction that rises with load.
+          const stick = clamp(penetration * 4.7) * 0.61
+          x *= 1 - stick
+          y += penetration
+        }
+      }
       out[i] = points[i] + x
       out[i + 1] = points[i + 1] + y
       out[i + 2] = points[i + 2] + z
@@ -164,29 +222,35 @@ export class Lattice {
       m = this.mat
     g.fill(0)
     for (const p of touches) {
-      const wide = p.wide || 1
-      const radius = m.radius * wide,
-        depth = m.depth * clamp(p.f, 0.02, 1.15) * this.softness,
+      const wide = p.wide || 1,
+        aspect = p.aspect || 1
+      const share = (p.share = loadShare(p, touches))
+      const radius = m.radius * wide * (0.83 + 0.17 * Math.sqrt(Math.max(0.02, p.f))),
+        depth = m.depth * clamp(p.f, 0.02, 1.15) * this.softness * share,
         inv = 1 / (radius * radius)
-      const pull = m.drag * this.softness
+      const pull = m.drag * this.softness * (1 + 0.13 * m.memory)
       const tx = clamp(p.dx * pull, -1.17, 1.17),
         ty = clamp(p.dy * pull, -1.03, 1.03)
       const len = Math.hypot(tx, ty)
-      const side = m.bulk * depth,
+      const knead = 1 - 0.58 * clamp((len - 0.048) * 1.5)
+      const contactDepth = depth * knead
+      const side = m.bulk * contactDepth,
         radial = (p.radial || 0) * depth
       for (let i = 0; i < N; i += 3) {
-        const x = R[i] - p.x,
-          y = R[i + 1] - p.y,
+        const x = R[i] - (p.pressX ?? p.x),
+          y = R[i + 1] - (p.pressY ?? p.y),
           z = R[i + 2] - p.z
-        const r2 = (x * x + y * y + z * z * 0.74) * inv
+        const r2 = ((x * x) / aspect + y * y * aspect + z * z * 0.74) * inv
         const core = Math.exp(-r2 * 0.86),
           tissue = Math.exp(-r2 * 0.258)
-        const tug = core * 0.39 + tissue * 0.61,
-          expand = side * tissue * (0.74 + 0.24 * core)
+        const tug = share * (0.408 * core + 0.765 * tissue) * clamp(1 + z * 0.234, 0.43, 1.11),
+          expand = side * tissue * (0.99 + 0.29 * core)
         g[i] += tx * tug + x * expand + radial * R[i] * tissue
         g[i + 1] += ty * tug + y * expand + radial * R[i + 1] * tissue
         g[i + 2] +=
-          -depth * (0.92 * core + 0.12 * tissue) + side * tissue * (1 - core) * 0.34 + len * 0.19 * tug
+          -contactDepth * (0.995 * core + 0.12 * tissue) +
+          side * tissue * (1 - core) * 0.43 +
+          len * 0.217 * tug
       }
     }
   }
@@ -271,18 +335,134 @@ export class Lattice {
       d[j + 2] += z * f
     }
     this.volume(m.bulk * 0.46)
+    // A B-spline's axial slope is a convex combination of neighbouring
+    // differences. Limit only crushed columns, preserving their mean depth.
+    for (let i = 2; i < Zs; i += 3) {
+      let shift = 0
+      for (let j = i + Zs; j < N; j += Zs) {
+        const lo = d[j - Zs] - 0.52 * step
+        if (d[j] >= lo) continue
+        shift += lo - d[j]
+        d[j] = lo
+      }
+      if (shift > 0) {
+        for (let j = i; j < N; j += Zs) d[j] -= shift / Z
+      }
+    }
     for (let i = 0; i < N; i++) {
       v[i] = clamp((d[i] - old[i]) / dt, -9, 9)
       en = Math.max(en, Math.abs(d[i]), Math.abs(v[i]) * 0.04, Math.abs(hist[i]))
     }
     this.energy = en
   }
+  fingertips(dt, touches) {
+    const m = this.mat
+    for (const c of this.dents) c.active = false
+    for (const p of touches) {
+      let c = this.dents.find((c) => c.hand === p)
+      if (!c) {
+        // Retap a recovering dimple rather than stacking a second spring.
+        c = this.dents.find(
+          (a) =>
+            !a.active &&
+            !touches.includes(a.hand) &&
+            (a.x - p.x) ** 2 + (a.y - p.y) ** 2 + (a.z - p.z) ** 2 < 0.011,
+        )
+        if (c) {
+          c.hand = p
+          c.x = p.x
+          c.y = p.y
+          c.z = p.z
+          c.age = 0
+        }
+      }
+      if (!c) {
+        c = { hand: p, active: true, x: p.x, y: p.y, z: p.z, depth: 0, velocity: 0, age: 0, fx: 0, fy: 0 }
+        if (this.dents.length >= 10) {
+          const oldest = this.dents.findIndex((a) => !a.hand)
+          if (oldest >= 0) this.dents.splice(oldest, 1)
+        }
+        this.dents.push(c)
+      }
+      c.active = true
+      const drag = Math.hypot(p.dx, p.dy)
+      const radius = clamp(
+        0.202 * (p.wide || 1) * (0.77 + 0.4 * Math.sqrt(p.f)) * (m.radius / 0.39),
+        0.125,
+        0.345,
+      )
+      c.aspect = p.aspect || 1
+      c.inv = 1 / (radius * radius)
+      c.limit = radius * radius * 13
+      c.fx = clamp(p.dx * 1.72, -1, 1)
+      c.fy = clamp(p.dy * 1.72, -1, 1)
+      c.target =
+        p.share * clamp(0.276 * m.depth * p.f * this.softness * (1 - 0.76 * clamp(drag * 1.41)), 0, 0.228)
+    }
+    for (const c of this.dents) {
+      if (!c.active && c.hand) {
+        c.hand = null
+        c.age = 0
+        c.residue = c.depth * m.memory
+      }
+      const time = Math.min(0.05, dt) * this.speed
+      c.age += time
+      const aim = c.active ? c.target : c.residue * Math.exp(-c.age * m.recover * 1.92)
+      const k = c.active ? 1870 : m.k * 2.1
+      const damping = c.active ? 58 : 1.55 * m.damp
+      const n = Math.max(1, Math.ceil(time * 130))
+      const h = time / n
+      for (let j = 0; j < n; j++) {
+        c.velocity = (c.velocity + h * k * (aim - c.depth)) / (1 + damping * h)
+        c.depth = clamp(c.depth + h * c.velocity, -0.084, 0.261)
+      }
+    }
+    this.dents = this.dents.filter(
+      (c) => c.active || Math.abs(c.depth) + Math.abs(c.velocity) * 0.05 > 0.0007,
+    )
+  }
+  // The full cage still pulls on the original material. Under the finger
+  // the indenter should slide across it once the tangential load is high
+  // enough. Invert the smooth displacement field, with bounded slip near
+  // an edge. Leave the dent in material coordinates when the hand lifts.
+  projectContact(c) {
+    const p = c.hand
+    if (!p || p.covered || p.screenX == null) return
+    const lim = clamp(0.049 + 0.84 * Math.hypot(p.dx, p.dy), 0.06, 0.515)
+    let u = c.x,
+      v = c.y
+    for (let n = 0; n < 2; n++) {
+      const scratch = this.probe ?? (this.probe = this.bind([0, 0, 0]))
+      const point = scratch.points
+      point[0] = u
+      point[1] = v
+      point[2] = p.z
+      const { index, weights } = this.bind(point, scratch)
+      let x = c.fx * c.depth * 0.084,
+        y = c.fy * c.depth * 0.084
+      for (let j = 0; j < 27; j++) {
+        x += weights[j] * this.d[index[j]]
+        y += weights[j] * this.d[index[j] + 1]
+      }
+      const dx = p.screenX - x - p.x,
+        dy = p.screenY - y - p.y
+      const f = lim / Math.max(lim, Math.hypot(dx, dy))
+      u += 0.77 * (p.x + f * dx - u)
+      v += 0.77 * (p.y + f * dy - v)
+    }
+    c.x = u
+    c.y = v
+    p.pressX = p.x + 0.69 * (u - p.x)
+    p.pressY = p.y + 0.69 * (v - p.y)
+  }
   update(dt, touches) {
     this.target(touches)
+    this.fingertips(dt, touches)
     this.t += Math.min(dt, 0.05)
     while (this.t >= 1 / 120) {
       this.step(touches.length > 0)
       this.t -= 1 / 120
     }
+    for (const c of this.dents) if (c.active) this.projectContact(c)
   }
 }

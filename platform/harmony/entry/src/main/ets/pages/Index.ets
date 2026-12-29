@@ -7,11 +7,17 @@ import { BusinessError } from '@kit.BasicServicesKit';
 class TouchBridge {
   private last: number = 0;
   pulse(level: number): void {
+    this.feel(0, level);
+  }
+  feel(kind: number, level: number): void {
+    if (kind < 0 || kind > 5 || level < 1 || level > 3) { return; }
+    const lengths: number[] = [8, 12, 7, 16, 6, 5];
+    const duration: number = lengths[Math.round(kind)] + (Math.round(level) - 1) * 3;
     const now: number = Date.now();
     if (now - this.last < 60) { return; }
     this.last = now;
     try {
-      vibrator.startVibration({ type: 'time', duration: Math.max(7, Math.min(19, 5 + level * 4)) },
+      vibrator.startVibration({ type: 'time', duration: duration },
         { usage: 'touch' }).catch((_e: BusinessError) => {});
     } catch (_e) {}
   }
@@ -52,7 +58,7 @@ struct Index {
           return true;
         })
         .fileAccess(false)
-        .javaScriptProxy({ object: this.bridge, name: 'SoftideTouch', methodList: ['pulse'], controller: this.controller })
+        .javaScriptProxy({ object: this.bridge, name: 'SoftideTouch', methodList: ['pulse', 'feel'], controller: this.controller })
     }.width('100%').height('100%').backgroundColor('#FAF9F5')
   }
 }

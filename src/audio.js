@@ -3,6 +3,7 @@ import source from '../assets/foley.mp3'
 import mic from '../assets/materials.mp3'
 import crustFoley from '../assets/crust.mp3'
 import { clamp, rand } from './common.js'
+import { touchFeedback } from './touch.js'
 const takes = {
   soft: [
     [0.17, 0.31, 2.1],
@@ -82,11 +83,12 @@ const layers = {
   ],
 }
 const discrete = { key: [7.41, 8.09, 8.86, 9.89], snap: [11.078, 12.066, 12.975, 13.828] }
+const dampContact = (prev, next, dt) => prev + (next - prev) * (1 - Math.exp(-19 * dt))
 export class Sound {
   constructor(prefs) {
     this.prefs = prefs
     this.last = {}
-    this.lastBuzz = 0
+    this.lastBuzz = -Infinity
     this.foley = new Foley(this)
     this.requested = new Set([0])
   }
@@ -141,14 +143,9 @@ export class Sound {
     this.wake()
     if (this.master) this.master.gain.setTargetAtTime(v, this.ctx.currentTime, 0.018)
   }
-  buzz(power = 1) {
-    const now = performance.now()
-    if (!this.prefs.vibrate || now - this.lastBuzz < 58) return
-    this.lastBuzz = now
-    try {
-      if (window.SoftideTouch) window.SoftideTouch.pulse(Math.round(clamp(power, 1, 3)))
-      else if (navigator.vibrate) navigator.vibrate([0, 7, 12, 19][Math.round(clamp(power, 1, 3))])
-    } catch {}
+  buzz(power = 1, texture = 'key') {
+    if (typeof window === 'undefined' || document.hidden) return
+    return touchFeedback(this, power, texture, performance.now(), window.SoftideTouch, navigator)
   }
   outlet(level, duration, pan, rise = 0.003, delay = 0) {
     const a = this.ctx,
@@ -257,11 +254,21 @@ export class Sound {
     const wet = ['water', 'jelly', 'sticky', 'custard', 'pearl', 'slime'].includes(material)
     const airy = ['foam', 'cloud', 'snow', 'ice'].includes(material)
     const springy = ['rubber', 'mochi', 'gum'].includes(material)
-    const rate = airy ? 0.83 : wet ? 1.09 : springy ? 0.98 : 0.9
+    // A broad contact carries more bass. Changes of pressure displace
+    // trapped air while slip energy controls the texture between impacts.
+    const footprint = clamp(hand.wide || 1, 0.721, 1.443)
+    const rate = (airy ? 0.823 : wet ? 1.061 : springy ? 0.986 : 0.894) / Math.sqrt(footprint)
     const v = clamp(force, 0.15, 1.25)
     const amt = clamp(speed * 0.37)
     if (phase === 'press') {
       hand.rustleAt = 0.085
+      hand.prevForce = hand.lastLoad = force
+      hand.distance = 0
+      hand.slipSpeed = 0
+      hand.contactAge = hand.age || 0
+      hand.strokeAge = 0
+      hand.stress = 0
+      hand.thresh = rand(0.135, 0.227)
       this.play(
         airy ? 'velvet' : wet ? 'poke' : springy ? 'rubber' : 'knead',
         x,
@@ -279,6 +286,34 @@ export class Sound {
         rate * (1.13 + clamp(stretch) * 0.14),
       )
       return
+    }
+    const lapse = clamp((hand.age || 0) - (hand.contactAge || 0), 0, 0.074)
+    hand.contactAge = hand.age || 0
+    const dv = force - (hand.lastLoad ?? force)
+    hand.lastLoad = force
+    const slip = dampContact(hand.slipSpeed || 0, Math.min(speed, 5), lapse)
+    hand.slipSpeed = slip
+    hand.distance = (hand.distance || 0) + slip * lapse
+    hand.stress = (hand.stress || 0) * Math.exp(-lapse * 5) + Math.abs(dv)
+    const elapsed = (hand.age || 0) - (hand.strokeAge || 0)
+    // Friction depends on actual travel. A motionless surface doesn't
+    // generate periodic bubble pops or repeated synthetic rubbing.
+    if ((hand.distance > (hand.thresh || 0.186) || hand.stress > 0.228) && elapsed > 0.078) {
+      const strength = clamp((0.21 * slip + hand.stress * 0.92) * v, 0.093, 1)
+      const sound = airy
+        ? 'foamPress'
+        : wet && hand.stress > 0.15
+          ? 'airPop'
+          : springy
+            ? 'velvet'
+            : wet
+              ? 'silk'
+              : 'knead'
+      this.play(sound, x, 0.277 * strength, rate * (0.84 + 0.092 * slip + 0.096 * stretch))
+      hand.distance = 0
+      hand.thresh = rand(0.142, 0.251) * footprint
+      hand.stress = 0
+      hand.strokeAge = hand.age || 0
     }
     if (hand.age < (hand.rustleAt || 0)) return
     const tension = clamp(stretch * 0.99)
@@ -330,6 +365,17 @@ export class Sound {
     if (!alarm) v *= (this.prefs.mix?.[channel] ?? 1) * (this.prefs.effects ?? 1)
     if (v <= 0.005) return
     if (regions[id]) {
+      const [index, category] = regions[id]
+      // Decoding of the local takes is asynchronous on the first gesture.
+      // A short, pressure-weighted transient covers that contact as well.
+      if (!this.foley.cache[index] && this.noiseBuf) {
+        const now = performance.now()
+        if (now - (this.last[id] ?? -1e4) > 52) {
+          const center =
+            category === 'crackle' ? 2880 : category === 'putty' ? 438 : category === 'impact' ? 1024 : 1480
+          this.noise(center * r, 0.77, 0.071, 0.166 * clamp(v), x)
+        }
+      }
       this.foley.play(id, x, v, r)
       return
     }

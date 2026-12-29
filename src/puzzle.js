@@ -1,4 +1,5 @@
 import { clamp, damp, rand, tau, mix, disc, grad, rounded } from './common.js'
+import { showPour, flowAt } from './pour.js'
 export const palette = [
   '#ee7659',
   '#49ad9e',
@@ -27,17 +28,32 @@ export const shuffle = (a) => {
   }
   return a
 }
-export function tile(c, x, y, w, h, fill, r = 0.052) {
+export function tile(c, x, y, w, h, fill, r = 0.052, press = 0) {
   c.save()
   c.translate(x, y)
-  rounded(c, -w / 2, -h / 2 - 0.022, w, h, r)
-  c.fillStyle = '#563d312d'
+  // A rounded edge catches light at the top left. As the cap travels
+  // down, its contact shadow and the visible skirt shrink together.
+  const l = -w * 0.5,
+    b = -h * 0.5,
+    size = Math.min(w, h)
+  const depth = Math.min(0.024, size * 0.064) * (1 - press * 0.823)
+  const rim = Math.min(0.012, size * 0.034)
+  rounded(c, l + depth * 0.206 - rim * 0.5, b - depth * 1.18 - rim * 0.5, w + rim, h + rim, r + rim * 0.5)
+  c.fillStyle = '#27171431'
   c.fill()
-  rounded(c, -w / 2, -h / 2, w, h, r)
+  rounded(c, l, b - depth, w, h, r)
   c.fillStyle = fill
   c.fill()
-  c.lineWidth = 0.007
-  c.strokeStyle = '#ffffff52'
+  c.fillStyle = grad(c, l, 0, -l, 0, '#33150864', '#250f1249', '#26151479')
+  c.fill()
+  rounded(c, l, b, w, h, r)
+  c.fillStyle = fill
+  c.fill()
+  c.fillStyle = grad(c, l * 0.36, -b, -l * 0.36, b, '#fffef239', '#fffdf40a', '#50312114')
+  c.fill()
+  c.lineWidth = rim
+  rounded(c, l + rim * 0.5, b + rim * 0.5, w - rim, h - rim, Math.max(0, r - rim * 0.5))
+  c.strokeStyle = grad(c, l * 0.258, -b, -l * 0.258, b, '#ffffffad', '#fff8eb32', '#49221332')
   c.stroke()
   c.restore()
 }
@@ -298,12 +314,15 @@ export function gridGame(type) {
         c.save()
         c.translate(x, y)
         pulse[k] = Math.max(0, pulse[k] - dt * 4.57)
-        let sc = 1 - 0.083 * Math.sin(Math.PI * pulse[k])
+        const travel = Math.sin(Math.PI * pulse[k])
+        c.translate(0, -Math.min(0.024, sz * 0.064) * 0.823 * travel)
+        let sc = 1 - 0.027 * travel
         if (t > 0) sc += 0.079 * Math.sin(t * 8 + k * 0.63)
-        c.scale(sc, sc)
+        c.scale(type === 'pairs' ? sc * (1 - 0.78 * travel) : sc, sc)
+        const cap = (col) => tile(c, 0, 0, sz, sz, col, 0.052, travel)
         if (type === 'wire') {
           const active = power.has(k)
-          tile(c, 0, 0, sz, sz, active ? '#345860' : '#48516a')
+          cap(active ? '#345860' : '#48516a')
           c.strokeStyle = active ? '#adf7d6' : '#a3adc0'
           c.lineWidth = 0.148 * u
           c.lineCap = 'round'
@@ -318,7 +337,7 @@ export function gridGame(type) {
           if (!k) disc(c, 0, 0, u * 0.092, '#ffad3b')
         } else if (type === 'lights') {
           const on = id === 1
-          tile(c, 0, 0, sz, sz, on ? '#f3a953' : '#495167')
+          cap(on ? '#f3a953' : '#495167')
           if (on) {
             c.shadowBlur = 17
             c.shadowColor = '#ffd06d'
@@ -329,7 +348,7 @@ export function gridGame(type) {
           }
         } else if (type === 'pairs') {
           const up = ctrl || solved[k] || (demo && k % 3 === 0)
-          tile(c, 0, 0, sz, sz, up ? (solved[k] ? '#e0f1d7' : '#fff7e7') : '#dc6658')
+          cap(up ? (solved[k] ? '#e0f1d7' : '#fff7e7') : '#dc6658')
           if (up) token(c, id, u * 0.311)
           else {
             c.strokeStyle = '#ffba9e'
@@ -345,7 +364,7 @@ export function gridGame(type) {
             ',78%,' +
             (46 + ((id % n) * 31) / (n - 1)) +
             '%)'
-          tile(c, 0, 0, sz, sz, col)
+          cap(col)
           if (ctrl) {
             c.strokeStyle = '#fff'
             c.lineWidth = 0.026
@@ -364,8 +383,14 @@ export function gridGame(type) {
                 : type === 'slide' && id === k
                   ? '#b9dfcc'
                   : '#fff5df'
-          tile(c, 0, 0, sz, sz, col)
-          if (!blank) text(c, 0, -0.006, id + 1, solved[k] ? '#639785' : '#674939', u * 0.398)
+          if (blank) {
+            rounded(c, -sz * 0.5, -sz * 0.5, sz, sz, 0.052)
+            c.fillStyle = grad(c, 0, sz * 0.5, 0, -sz * 0.5, '#684d40', col, '#a58d78')
+            c.fill()
+          } else {
+            cap(col)
+            text(c, 0, -0.006, id + 1, solved[k] ? '#639785' : '#674939', u * 0.398)
+          }
         }
         c.restore()
       }
@@ -385,12 +410,12 @@ export function sortWater(e, i) {
   const s = e.sound,
     n = [3, 5, 7][i],
     capacity = 4
+  let move = null
   let bottles,
     sel = -1,
     history = [],
     won = false,
-    round = 1,
-    t = 0
+    round = 1
   const rows = n + 2 > 5 ? 2 : 1
   const layout = (k) => {
     const m = Math.ceil((n + 2) / rows),
@@ -429,6 +454,8 @@ export function sortWater(e, i) {
   }
   reset()
   function down(p) {
+    // Tapping through the animation always operates on the completed move.
+    move = null
     if (won) {
       round++
       reset()
@@ -462,18 +489,20 @@ export function sortWater(e, i) {
     const from = bottles[sel],
       to = bottles[k],
       col = from.slice(-1)[0]
-    if (to.length === 4 || (to.length && to.slice(-1)[0] !== col)) {
+    if (to.length === capacity || (to.length && to.slice(-1)[0] !== col)) {
       sel = k
       s.play('key', p.x, 0.54)
       return
     }
     history.push(bottles.map((q) => q.slice()))
+    const list = from.slice()
     do {
       to.push(from.pop())
     } while (from.length && to.length < 4 && from.slice(-1)[0] === col)
-    t = 0.36
+    const count = list.length - from.length
+    move = { from: sel, to: k, list, count, t: 0, end: flowAt(0, list.length, count).end }
+    e.draw(move.end + 0.06)
     sel = -1
-    s.play('water', p.x, 0.96)
     s.buzz(1)
     if (bottles.every((q) => q.length === 0 || (q.length === 4 && q.every((v) => v === q[0])))) {
       won = true
@@ -485,36 +514,7 @@ export function sortWater(e, i) {
     span: 2.83,
     down,
     paint(c, dt) {
-      t = Math.max(0, t - dt)
-      for (const [j, q] of bottles.entries()) {
-        const [x, y] = layout(j),
-          w = 0.324,
-          bh = h - 0.102
-        c.save()
-        c.translate(x, y + (j === sel ? 0.086 : 0))
-        tile(c, 0, 0, w, h, j === sel ? '#fff1b4' : '#fefefed6', w * 0.4)
-        c.save()
-        rounded(c, -w * 0.415, -h / 2 + 0.029, w * 0.83, bh, 0.088)
-        c.clip()
-        for (let k = 0; k < q.length; k++) {
-          const col = palette[q[k]],
-            y = -h / 2 + 0.029 + (k * bh) / 4
-          c.fillStyle = grad(c, -0.146, y, 0.15, y, col, '#ffffff', col)
-          c.fillStyle = col
-          c.fillRect(-0.16, y, 0.32, bh / 4 + 0.002)
-          c.fillStyle = '#ffffff36'
-          c.fillRect(-0.16, y + bh / 4 - 0.016, 0.32, 0.016)
-          if (k === q.length - 1 && t > 0) {
-            disc(c, 0.057, y + bh / 4 - 0.06, 0.015, '#ffffff80')
-          }
-        }
-        c.restore()
-        c.fillStyle = '#ffffff58'
-        rounded(c, -0.11, -h * 0.32, 0.026, h * 0.67, 0.012)
-        c.fill()
-        tile(c, 0, h * 0.47, 0.373, 0.055, '#fffced', 0.022)
-        c.restore()
-      }
+      move = showPour(c, dt, bottles, sel, h, layout, palette, move, e)
       tile(c, 0, -1.171, 0.785, 0.232, history.length ? '#fff7e8' : '#ffffff6a', 0.094)
       text(c, 0, -1.172, '撤销  ' + history.length, '#604f46', 0.111)
     },

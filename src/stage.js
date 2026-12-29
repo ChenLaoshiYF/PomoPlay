@@ -1,4 +1,5 @@
 import { T, dispose } from './graphics.js'
+import { LightRig } from './lighting.js'
 import { Software } from './software.js'
 import { clamp } from './common.js'
 export class Stage {
@@ -28,6 +29,7 @@ export class Stage {
     this.cpu = document.createElement('canvas')
     this.c = this.cpu.getContext('2d', { alpha: true })
     if (!this.renderer) this.software = new Software(this.c)
+    else this.rig = new LightRig(this)
     host.append(this.gpu, this.cpu)
     this.gpu.addEventListener('webglcontextlost', (e) => {
       e.preventDefault()
@@ -77,6 +79,7 @@ export class Stage {
     this.cpu.width = Math.round(w * scale)
     this.cpu.height = Math.round(h * scale)
     this.toy?.resize?.()
+    this.rig?.layout()
     this.draw(0.45)
   }
   start(factory, variant = 0) {
@@ -105,6 +108,15 @@ export class Stage {
     this.scene.updateMatrixWorld(true)
     return this.picker.intersectObjects(targets, true)[0]
   }
+  contactWidth(ev) {
+    if (ev.pointerType === 'pen') return 0.74
+    if (ev.pointerType !== 'touch' || !(ev.width > 2 && ev.height > 2)) return 1
+    return clamp(0.75 + Math.sqrt(ev.width * ev.height) / 65, 0.82, 1.42)
+  }
+  contactAspect(ev) {
+    if (ev.pointerType !== 'touch' || !(ev.width > 2 && ev.height > 2)) return 1
+    return clamp(ev.width / ev.height, 0.64, 1 / 0.64)
+  }
   pointer(e) {
     if (!this.toy || (e.button > 0 && e.type === 'pointerdown')) return
     const b = this.host.getBoundingClientRect(),
@@ -132,6 +144,8 @@ export class Stage {
         pen: e.pointerType === 'pen',
         pressure: e.pressure || 0.5,
       }
+      p.contactWidth = this.contactWidth(e)
+      p.contactAspect = this.contactAspect(e)
       this.hands.set(p.id, p)
       if (this.hands.size === 1) this.onContact?.(true)
       this.toy.down?.(p)
@@ -142,6 +156,10 @@ export class Stage {
       p.x = x
       p.y = y
       p.time = now
+      if (e.type === 'pointermove') {
+        p.contactWidth = this.contactWidth(e)
+        p.contactAspect = this.contactAspect(e)
+      }
       p.pressure = e.pressure || 0.5
       if (e.type === 'pointermove') {
         p.vx = clamp((x - p.px) / dt, -20, 20)
@@ -195,8 +213,10 @@ export class Stage {
       c.scale(this.u * this.dpr, -this.u * this.dpr)
       this.toy.paint(c, dt)
       c.restore()
-    } else if (this.renderer) this.renderer.render(this.scene, this.cam)
-    else this.software.draw(this.scene, this.w, this.h, this.u)
+    } else if (this.renderer) {
+      this.rig.update()
+      this.renderer.render(this.scene, this.cam)
+    } else this.software.draw(this.scene, this.w, this.h, this.u)
     this.frames++
   }
 }

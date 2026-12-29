@@ -1,10 +1,4 @@
-import { surface, clamp, mix, rand, seeded, tau, disc, grad, rounded } from './common.js'
-function ellipse(c, x, y, rx, ry, a, fill) {
-  c.beginPath()
-  c.ellipse(x, y, rx, ry, a, 0, tau)
-  c.fillStyle = fill
-  c.fill()
-}
+import { surface, clamp, mix, rand, seeded, tau, disc, grad } from './common.js'
 function bowl(c, r, cl1, cl2) {
   c.save()
   c.scale(1, -1)
@@ -16,44 +10,12 @@ function bowl(c, r, cl1, cl2) {
   disc(c, 0, 0, r + 0.04, grad(c, -0.7, -0.65, 0.73, 0.86, cl2, cl1))
   c.restore()
 }
-function koi(c, x, y, a, time, scale, k) {
-  c.save()
-  c.translate(x, y)
-  c.rotate(a)
-  c.scale(scale, scale)
-  const col = ['#ed4e27', '#ff9c16', '#32485d', '#e5522e'][k % 4]
-  const white = k % 3 === 1 ? '#ffd071' : '#fff9e9'
-  const curve = (t) => 0.025 * Math.sin(t * 7 - time * 4) * t
-  for (const d of [1, -1]) {
-    ellipse(
-      c,
-      -0.305,
-      d * 0.025 + curve(1),
-      0.087,
-      0.022,
-      -0.62 * d + Math.sin(time * 4) * 0.28,
-      white + 'ca',
-    )
-    ellipse(c, -0.03, d * 0.071, 0.055, 0.025, -0.53 * d, white + 'c5')
-  }
-  for (let j = 18; j >= 0; j--) {
-    const t = j / 18,
-      body = (1 - t ** 1.26) * 0.066 + 0.009
-    ellipse(c, 0.065 - t * 0.35, curve(t), 0.034 + 0.032 * (1 - t), body, 0, white)
-  }
-  ellipse(c, -0.04, -0.01, 0.063, 0.048, -0.22, col)
-  ellipse(c, -0.15, curve(0.6) + 0.004, 0.036, 0.032, 0.2, col)
-  ellipse(c, 0.074, 0, 0.047, 0.056, 0.26, col)
-  ellipse(c, -0.06, 0, 0.058, 0.007, 0.08, '#ffffff93')
-  for (const d of [1, -1]) {
-    disc(c, 0.089, d * 0.046, 0.009, '#231d24')
-    disc(c, 0.091, d * 0.048, 0.003, 'white')
-  }
-  c.restore()
-}
+import { koi, lily, gravel, shoal, swim } from './koi.js'
 export function pond(e, variant) {
-  const n = 352,
-    ctx = surface(n),
+  const n = e.prefs.quality === 1 || innerWidth < 600 ? 326 : e.prefs.quality === 2 ? 520 : 420,
+    ctx = Object.assign(document.createElement('canvas'), { width: n, height: n }).getContext('2d', {
+      willReadFrequently: true,
+    }),
     back = surface(n),
     out = surface(n),
     img = out.createImageData(n, n),
@@ -64,28 +26,44 @@ export function pond(e, variant) {
     prev = h.slice(),
     time = 0.1,
     acc = 0
-  const hues = [
-    ['#357b77', '#98cec1', '#365653'],
-    ['#2776ad', '#8ee2f1', '#42708a'],
-    ['#223353', '#596499', '#242f54'],
-  ][variant]
-  back.fillStyle = grad(back, 0, 0, n, n, ...hues)
-  back.fillRect(0, 0, n, n)
-  for (let j = 0; j < 215; j++) {
-    const x = rng() * n,
-      y = rng() * n,
-      r = 4 + rng() ** 2 * 32
-    const grd = back.createRadialGradient(x - r * 0.3, y - r * 0.3, 0.2, x, y, r)
-    grd.addColorStop(0, '#ceedcc48')
-    grd.addColorStop(0.78, '#32777925')
-    grd.addColorStop(1, '#12172f12')
-    ellipse(back, x, y, r, r * 0.72, rng() * 3, grd)
+  const fish = shoal(variant === 0 ? 4 : variant === 1 ? 0 : 3)
+  const disturbance = []
+  gravel(back, n, variant)
+  const sky = surface(n)
+  let capture = null,
+    reflection
+  function refresh() {
+    const photo = e.sceneImage?.naturalWidth ? e.sceneImage : null
+    if (capture === photo && reflection) return
+    capture = photo
+    sky.fillStyle = grad(sky, 0, 0, n, n, '#c0dfe2', '#eff3e4', '#36575a')
+    sky.fillRect(0, 0, n, n)
+    if (photo) {
+      sky.save()
+      sky.translate(0, n)
+      sky.scale(1, -1)
+      sky.drawImage(
+        photo,
+        0,
+        0,
+        photo.naturalWidth,
+        photo.naturalHeight * (e.backdrop?.edge || 0.76),
+        0,
+        0,
+        n,
+        n,
+      )
+      sky.restore()
+    }
+    sky.save()
+    sky.translate(n * 0.259, n * 0.333)
+    sky.rotate(-0.394)
+    sky.fillStyle = '#f4ffffbc'
+    for (let m = -1; m <= 1; m++)
+      for (let h = -1; h <= 0; h++) sky.fillRect(n * m * 0.071, n * h * 0.091, n * 0.066, n * 0.086)
+    sky.restore()
+    reflection = sky.getImageData(0, 0, n, n).data
   }
-  const fish = Array.from({ length: variant === 0 ? 4 : variant === 1 ? 0 : 3 }, (_, k) => ({
-    angle: (k * tau) / 4,
-    r: 0.35 + 0.134 * k,
-    speed: (k % 2 ? -1 : 1) * (0.19 + 0.021 * k),
-  }))
   function poke(x, y, f) {
     const xx = Math.round((x / 2.17 + 0.5) * n),
       yy = Math.round((0.5 - y / 2.17) * n)
@@ -110,7 +88,8 @@ export function pond(e, variant) {
   }
   function ripple(p) {
     if (Math.hypot(p.x, p.y) > 1.12) return
-    poke(p.x, p.y, -2.45)
+    disturbance.push({ x: p.x, y: -p.y, age: 0 })
+    poke(p.x, p.y, -2.69 * (p.contactWidth || 1))
     s.play('water', p.x, 0.88, rand(0.8, 1.26))
   }
   poke(-0.18, 0.2, -3)
@@ -122,14 +101,18 @@ export function pond(e, variant) {
     move(p) {
       const a = Math.hypot(p.x - p.px, p.y - p.py)
       if (a > 0.007) {
-        poke(p.x, p.y, -Math.min(0.83, a * 8))
+        const count = Math.ceil(Math.min(9, a / 0.042))
+        for (let j = 1; j <= count; j++)
+          poke(mix(p.px, p.x, j / count), mix(p.py, p.y, j / count), -Math.min(0.61, (a * 10.41) / count))
+        if (!disturbance.length || disturbance[disturbance.length - 1].age > 0.077)
+          disturbance.push({ x: p.x, y: -p.y, age: 0 })
         s.play('flow', p.x, clamp(0.35 + a * 3, 0.32, 0.82), rand(0.88, 1.14))
       }
     },
     paint(c, dt) {
       e.draw(0.09)
       time += dt
-      acc += dt
+      acc += (dt * n) / 352
       if (variant === 2 && Math.random() < dt * 5.2) poke(rand(-0.93, 0.93), rand(-0.93, 0.93), -1.91)
       while (acc >= 1 / 100) {
         step()
@@ -139,34 +122,48 @@ export function pond(e, variant) {
       ctx.save()
       ctx.translate(n / 2, n / 2)
       ctx.scale(n / 2.17, n / 2.17)
+      for (let j = disturbance.length - 1; j >= 0; j--) {
+        disturbance[j].age += dt
+        if (disturbance[j].age > 1) disturbance.splice(j, 1)
+      }
       for (const [k, f] of fish.entries()) {
-        f.angle += dt * f.speed
-        const t = f.angle,
-          r = f.r + Math.sin(time * 0.72 + k) * 0.057,
-          x = r * Math.cos(t),
-          y = r * Math.sin(t)
-        koi(ctx, x, y, t + Math.sign(f.speed) * 1.55, time + k, 1.07 - k * 0.06, k)
+        swim(fish, k, time, dt, disturbance)
+        if (Math.sin(f.phase * 2) > 0.921) {
+          const strength = (0.016 + 0.064 * f.flee) * dt * 60
+          poke(f.x - 0.223 * Math.cos(f.a), -f.y + 0.223 * Math.sin(f.a), strength)
+        }
+        koi(ctx, f, k)
       }
-      for (let i = 0; i < 3; i++) {
-        const a = 2.58 + i * 0.29
-        ctx.beginPath()
-        ctx.moveTo(0.88 * Math.cos(a), 0.88 * Math.sin(a))
-        ctx.arc(0.88 * Math.cos(a), 0.88 * Math.sin(a), 0.153 - i * 0.018, a + 0.18, a + tau - 0.25)
-        ctx.closePath()
-        ctx.fillStyle = ['#639456', '#99b654', '#689748'][i]
-        ctx.fill()
-      }
+      if (variant !== 1)
+        for (let m = 0; m < 4; m++) {
+          const a = 2.49 + m * 0.309,
+            dist = 0.88 + 0.046 * Math.sin(0.417 * time + m)
+          lily(ctx, dist * Math.cos(a), dist * Math.sin(a), 0.16 - 0.023 * m, m)
+        }
       ctx.restore()
+      refresh()
       const bg = ctx.getImageData(0, 0, n, n).data
+      const gain = variant === 2 ? 0.124 : 0.203
       for (let y = 1; y < n - 1; y++)
         for (let x = 1, j = y * n + 1; x < n - 1; x++, j++) {
+          if ((x - n * 0.5) ** 2 + (y - n * 0.5) ** 2 > n * n * 0.251) continue
           const dx = h[j + 1] - h[j - 1],
             dy = h[j + n] - h[j - n]
-          const offset = (clamp((x + dx * 16) | 0, 0, n - 1) + clamp((y + dy * 16) | 0, 0, n - 1) * n) * 4
-          const effect = clamp((dx + dy) * 96, -54, 112) + Math.max(0, h[j] * 16)
-          buf[4 * j] = bg[offset] + effect
-          buf[4 * j + 1] = bg[offset + 1] + effect
-          buf[4 * j + 2] = bg[offset + 2] + effect
+          // Refraction, reflected sky and the narrow highlight of the sun
+          // are all evaluated from the same travelling wave normal.
+          const offset =
+            (clamp((x + dx * 23 + 0.5) | 0, 0, n - 1) + clamp((y + dy * 23 + 0.5) | 0, 0, n - 1) * n) * 4
+          const ref =
+            (clamp((x - dx * 91 + 0.5) | 0, 0, n - 1) + clamp((y - dy * 91 + 0.5) | 0, 0, n - 1) * n) * 4
+          const bend = 4 * h[j] - h[j + 1] - h[j - 1] - h[j + n] - h[j - n]
+          const focus = clamp(1 + 1.27 * bend, 0.671, 1.439)
+          const absorb = clamp(gain + (dx * dx + dy * dy) * 0.57, 0.09, 0.693)
+          const spec = 1 / (1 + 166 * ((dx + 0.157) ** 2 + (dy + 0.113) ** 2))
+          const glint = spec * spec * 171 + clamp((dx + dy) * 82, -31, 68)
+          const under = focus * (1 - absorb)
+          buf[4 * j] = bg[offset] * under + reflection[ref] * absorb + glint
+          buf[4 * j + 1] = bg[offset + 1] * under + reflection[ref + 1] * absorb + glint
+          buf[4 * j + 2] = bg[offset + 2] * under + reflection[ref + 2] * absorb + glint
           buf[4 * j + 3] = 255
         }
       out.putImageData(img, 0, 0)
@@ -357,136 +354,6 @@ export function ink(e, v) {
     paint,
     thumbnail() {
       for (let j = 0; j < 15; j++) step(0.017)
-    },
-  }
-}
-export function garden(e, i) {
-  const n = 512,
-    s = surface(n),
-    img = s.createImageData(n, n),
-    m = new Float32Array(n * n),
-    f = m.slice(),
-    rng = seeded()
-  let dirty = true
-  const stones = [
-    [-0.525, 0.29, 0.206, 0.153, -0.45],
-    [0.53, -0.44, 0.168, 0.116, 0.4],
-    [0.24, -0.636, 0.131, 0.081, -0.27],
-  ]
-  const pal = [
-    [235, 202, 152],
-    [217, 218, 219],
-    [185, 144, 114],
-  ][i]
-  for (let y = 0; y < n; y++)
-    for (let x = 0; x < n; x++) {
-      const j = x + n * y
-      f[j] = rng() - 0.5
-      m[j] = 0.24 * Math.sin((x * 0.018 + Math.cos(y * 0.012) * 0.57) * 18)
-    }
-  function rake(a, b, x, y) {
-    const d = Math.hypot(a - x, b - y),
-      k = Math.max(1, Math.ceil(d * 160)),
-      r = [0.134, 0.063, 0.209][i]
-    for (let z = 0; z <= k; z++) {
-      const t = z / k,
-        xx = mix(a, x, t),
-        yy = mix(b, y, t)
-      if (stones.some(([u, v, rx, ry]) => Math.hypot((xx - u) / rx, (yy - v) / ry) < 0.81)) continue
-      const X = (xx / 2.16 + 0.5) * n,
-        Y = (0.5 - yy / 2.16) * n,
-        R = (n * r) / 2.16
-      for (let j = Math.max(1, Math.floor(Y - R)); j < Math.min(n - 1, Y + R); j++)
-        for (let q = Math.max(1, Math.floor(X - R)); q < Math.min(n - 1, X + R); q++) {
-          const h = Math.hypot(q - X, j - Y) / R
-          if (h >= 1) continue
-          const u = j * n + q,
-            brush = i === 1 ? -1.33 + 1.65 * h * h : Math.cos(h * Math.PI * (i === 2 ? 10 : 6)) * 0.71
-          const v = i === 1 ? brush : brush - 0.31
-          m[u] = mix(m[u], v, Math.min(0.79, (1 - h) * 4))
-        }
-    }
-    dirty = true
-  }
-  function paint(c) {
-    if (dirty) {
-      const a = img.data
-      for (let j = n + 1; j < n * n - n - 1; j++) {
-        const lum = (m[j - 1] - m[j + 1] + m[j - n] - m[j + n]) * 18 + f[j] * 40 + 5 * m[j]
-        for (let k = 0; k < 3; k++) a[j * 4 + k] = pal[k] + lum
-        a[j * 4 + 3] = 255
-      }
-      s.putImageData(img, 0, 0)
-      dirty = false
-    }
-    c.save()
-    c.shadowColor = '#7354345e'
-    c.shadowBlur = 22
-    c.shadowOffsetY = 11
-    rounded(c, -1.143, -1.143, 2.286, 2.286, i === 1 ? 0.168 : 1.143)
-    c.fillStyle = grad(c, -1, 0.84, 1, -1, '#d9a466', '#825234', '#b28563')
-    c.fill()
-    c.restore()
-    c.save()
-    c.scale(1, -1)
-    rounded(c, -1.082, -1.082, 2.164, 2.164, i === 1 ? 0.111 : 1.082)
-    c.clip()
-    c.drawImage(s.canvas, -1.08, -1.08, 2.16, 2.16)
-    c.restore()
-    for (const [x, y, rx, ry, a] of stones) {
-      c.save()
-      c.shadowColor = '#1b1b1a8e'
-      c.shadowBlur = 13
-      c.shadowOffsetY = 8
-      c.shadowOffsetX = 5
-      const g = c.createRadialGradient(x - rx * 0.39, y + ry * 0.47, 0.01, x, y, rx)
-      g.addColorStop(0, '#a29b8c')
-      g.addColorStop(0.57, '#635f59')
-      g.addColorStop(1, '#373533')
-      ellipse(c, x, y, rx, ry, a, g)
-      c.restore()
-    }
-  }
-  let turn = 0
-  function touch(p) {
-    const cs = Math.cos(turn),
-      sn = Math.sin(turn)
-    const x = cs * p.x + sn * p.y,
-      y = -sn * p.x + cs * p.y
-    if (!p.trace || Math.hypot(p.trace[0] - x, p.trace[1] - y) > 0.002) {
-      rake(...(p.trace || [x, y]), x, y)
-      p.trace = [x, y]
-      if (Math.hypot(x, y) < 1.13) e.sound.play('sand', p.x, 0.62, 0.974)
-    }
-  }
-  for (let j = 0; j < 65; j++) {
-    const a = j * 0.067
-    rake(
-      -0.525 + 0.37 * Math.cos(a),
-      0.29 + 0.34 * Math.sin(a),
-      -0.525 + 0.37 * Math.cos(a + 0.067),
-      0.29 + 0.34 * Math.sin(a + 0.067),
-    )
-  }
-  return {
-    span: 2.72,
-    paint(c) {
-      c.rotate(turn)
-      paint(c)
-    },
-    down: touch,
-    move: touch,
-    tick(dt) {
-      if (i === 1 || !e.hands.size) return
-      turn += dt * (i === 0 ? -1.82 : 1.31)
-      for (const p of e.hands.values()) touch(p)
-    },
-    thumbnail() {
-      for (let k = 0; k < 270; k++) {
-        const a = k * 0.112,
-          d = 0.061 + a * 0.028
-        rake(d * Math.cos(a), d * Math.sin(a), d * Math.cos(a + 0.112), d * Math.sin(a + 0.112))
-      }
     },
   }
 }

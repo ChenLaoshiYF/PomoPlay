@@ -1,5 +1,7 @@
-import { clamp, tau, rand, damp, disc, rounded, grad, surface, nearLine } from './common.js'
-import { palette, tile } from './puzzle.js'
+import { clamp, tau, rand, damp, disc, rounded, grad, surface } from './common.js'
+import { blownGlass, throat, brass } from './vessel.js'
+import { palette } from './puzzle.js'
+import { bed, catapult, relax, ring } from './rebound.js'
 export function stroke(c, x1, y1, x2, y2, w, col) {
   c.beginPath()
   c.moveTo(x1, y1)
@@ -8,18 +10,6 @@ export function stroke(c, x1, y1, x2, y2, w, col) {
   c.lineWidth = w
   c.strokeStyle = col
   c.stroke()
-}
-export function sphere(c, x, y, r, col, gloss = 1) {
-  const g = c.createRadialGradient(x - 0.35 * r, y + 0.4 * r, 0.05 * r, x, y, r)
-  g.addColorStop(0, '#ffffff')
-  g.addColorStop(0.22, col)
-  g.addColorStop(0.7, col)
-  g.addColorStop(1, '#4c3e53')
-  c.save()
-  disc(c, x, y, r, g)
-  c.globalAlpha *= 0.18 * gloss
-  disc(c, x - r * 0.34, y + r * 0.41, r * 0.214, '#fff')
-  c.restore()
 }
 function shade(c, w = 0.85, y = -1.14) {
   c.save()
@@ -39,17 +29,14 @@ export class Glass {
       S = (this.scale = 92)
     this.d = new Uint8Array(W * H)
     this.touched = new Uint32Array(W * H)
+    this.flight = new Uint8Array(W * H)
     this.tick = 0
     this.inside = []
     this.mode = v
-    const neck = [0.028, 0.052, 0.016][v]
+    const neck = (this.aperture = [0.028, 0.052, 0.016][v])
     for (let y = 0; y < H; y++) {
       const h = Math.abs((y - 91) / S)
-      const r = Math.min(
-        0.542,
-        neck + h * 0.86,
-        Math.sqrt(Math.max(0, 0.54 ** 2 - Math.max(0, h - 0.62) ** 2)),
-      )
+      const r = throat(h, neck)
       for (let x = 0; x < W; x++) {
         let k = x + y * W
         if (Math.abs((x - 56) / S) > r || h > 0.965) this.d[k] = 255
@@ -79,7 +66,25 @@ export class Glass {
       let k = i + delta
       if (d[k]) k = i + d2
       if (d[k]) k = i + d3
-      if (d[k] || k < 0 || k >= d.length) continue
+      if (d[k] || k < 0 || k >= d.length) {
+        this.flight[i] = 0
+        continue
+      }
+      // In the packed bed the slip distance is one cell. Under the neck
+      // unsupported grains accelerate and spread into a discontinuous jet.
+      // Every cell on that path must be free, even in the tilted vessel.
+      let fall = 0
+      if (k === i + delta && d[k + delta] === 0) {
+        fall = Math.min(19, this.flight[i] + 1)
+        const extra = Math.min(3, Math.floor(fall * 0.19 + Math.random()))
+        for (let step = 0; step < extra && d[k + delta] === 0; step++) k += delta
+        if (fall > 5 && Math.random() < 0.034) {
+          const drift = order[(j + (Math.random() < 0.5 ? 6 : 2)) & 7]
+          if (d[k + drift] === 0) k += drift
+        }
+      }
+      this.flight[k] = fall
+      this.flight[i] = 0
       d[k] = d[i]
       t[k] = q
       d[i] = 0
@@ -92,6 +97,7 @@ export function hourglass(e, v) {
   const box = new Glass(v),
     W = box.w,
     H = box.h,
+    shell = blownGlass(e, box.aperture),
     tex = surface(W, H),
     img = tex.createImageData(W, H)
   const colors = [
@@ -104,40 +110,33 @@ export function hourglass(e, v) {
     acc = 0,
     moving = 1,
     drag = false
+  const shadeMap = new Float32Array(W * H)
+  for (const k of box.inside) {
+    const y = Math.abs((Math.floor(k / W) - 91) / 92)
+    const side = ((k % W) - 56) / (throat(y, box.aperture) * 92 + 0.6)
+    shadeMap[k] = 1 - 0.24 * side * side - 0.105 * side
+  }
   function raster() {
-    const p = img.data
+    const p = img.data,
+      near = Math.cos(a) > 0 ? -W : W
     for (const k of box.inside) {
       const d = box.d[k],
         i = k * 4
       if (d) {
         const col = colors[d - 1]
-        p[i] = col[0]
-        p[i + 1] = col[1]
-        p[i + 2] = col[2]
+        const light = shadeMap[k] + (box.d[k + near] === 0 ? 0.13 : 0) - (box.d[k - near] === 255 ? 0.18 : 0)
+        p[i] = col[0] * light
+        p[i + 1] = col[1] * light
+        p[i + 2] = col[2] * light
         p[i + 3] = 255
       } else p[i + 3] = 0
     }
     tex.putImageData(img, 0, 0)
+    shell.sand(tex)
   }
   raster()
-  function size(c) {
-    return grad(
-      c,
-      -0.76,
-      0,
-      0.76,
-      0,
-      '#4b2e23',
-      '#b77b49',
-      '#fbd491',
-      '#a56237',
-      '#774126',
-      '#c99255',
-      '#412515',
-    )
-  }
   return {
-    span: 2.65,
+    span: 2.78,
     glass: box,
     down(p) {
       if (drag) return
@@ -181,70 +180,51 @@ export function hourglass(e, v) {
         e.sound.play('sand', 0, clamp(changed / 900, 0.035, 0.52), Math.abs(prev - a) > 0.001 ? 0.83 : 1.19)
     },
     paint(c) {
-      shade(c, 0.94, -1.125)
+      shade(c, 0.94 + 0.27 * Math.abs(Math.sin(a)), -1.125)
       c.save()
       c.rotate(a)
-      function glass() {
-        c.beginPath()
-        for (const i of [1, -1]) {
-          c.moveTo(-0.461, 0.994 * i)
-          c.bezierCurveTo(-0.632, 0.618 * i, -0.564, 0.447 * i, -0.046, 0)
-          c.lineTo(0.046, 0)
-          c.bezierCurveTo(0.564, 0.447 * i, 0.632, 0.618 * i, 0.461, 0.994 * i)
-          c.closePath()
+      shell.draw(c, a)
+      for (const i of [-1, 1]) {
+        const x = 0.678 * i
+        brass(c, x, 0, 0.053, 1.99)
+        for (const end of [-1, 1]) {
+          brass(c, x, end * 0.83, 0.082, 0.165)
+          brass(c, x, end * 0.774, 0.092, 0.026)
+          brass(c, x, end * 0.926, 0.116, 0.075)
         }
       }
-      glass()
-      c.fillStyle = grad(
-        c,
-        -0.54,
-        0,
-        0.54,
-        0,
-        '#6f9d9a66',
-        '#f9ffff82',
-        '#ffffff2a',
-        '#a8b7b24c',
-        '#fffefba1',
-      )
-      c.fill()
-      c.save()
-      c.scale(1, -1)
-      c.imageSmoothingEnabled = false
-      c.drawImage(tex.canvas, -W / 184, -H / 184, W / 92, H / 92)
-      c.restore()
-      glass()
-      c.lineWidth = 0.014
-      c.strokeStyle = '#f9ffffbd'
-      c.stroke()
       for (const i of [-1, 1]) {
-        c.beginPath()
-        c.moveTo(-0.397, 0.91 * i)
-        c.quadraticCurveTo(-0.578, 0.594 * i, -0.214, 0.309 * i)
-        c.lineWidth = 0.037
-        c.strokeStyle = '#ffffffb9'
-        c.stroke()
-        c.beginPath()
-        c.moveTo(0.458, 0.776 * i)
-        c.quadraticCurveTo(0.495, 0.55 * i, 0.384, 0.443 * i)
-        c.lineWidth = 0.065
-        c.strokeStyle = '#ffffff63'
-        c.stroke()
-        const x = 0.676 * i
-        stroke(
+        brass(c, 0, i * 0.927, 1.015, 0.037)
+        brass(c, 0, i * 0.962, 1.443, 0.047)
+        rounded(c, -0.747, i * 1.026 - 0.05, 1.494, 0.1, 0.028)
+        c.fillStyle = grad(
           c,
-          x,
-          -1,
-          x,
-          1,
-          0.058,
-          grad(c, x - 0.029, 0, x + 0.029, 0, '#602f23', '#dfaa66', '#fff1bd', '#754727'),
+          0,
+          i * 1.026 - 0.05,
+          0,
+          i * 1.026 + 0.05,
+          '#321c1a',
+          '#5f2d1b',
+          '#924b27',
+          '#492015',
         )
-      }
-      for (const i of [-1, 1]) {
-        tile(c, 0, i * 1.039, 1.524, 0.14, size(c), 0.046)
-        tile(c, 0, i * 0.966, 1.38, 0.047, grad(c, -0.76, 0, 0.76, 0, '#694026', '#fbd38f', '#81512e'))
-        stroke(c, -0.692, i * 1.076, 0.692, i * 1.076, 0.008, '#fff9d785')
+        c.fill()
+        c.fillStyle = grad(
+          c,
+          -0.75,
+          0,
+          0.75,
+          0,
+          '#18090ae0',
+          '#ffe8a64d',
+          '#ffdead14',
+          '#18060b34',
+          '#140602b8',
+        )
+        c.fill()
+        brass(c, 0, i * 1.085, 1.533, 0.036)
+        brass(c, 0, i * 1.019, 1.497, 0.012, 0.005)
+        stroke(c, -0.651, i * 1.047, 0.651, i * 1.047, 0.005, '#ffe4a65a')
       }
       c.restore()
     },
@@ -268,6 +248,10 @@ function contact(a, b, restitution = 0.79) {
   const imp = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny
   if (imp <= 0) return 0
   const k = imp * (1 + restitution)
+  if (imp > 0.38) {
+    ring(a, imp * fa)
+    ring(b, imp * fb)
+  }
   a.vx -= nx * k * fa
   a.vy -= ny * k * fa
   b.vx += nx * k * fb
@@ -282,9 +266,10 @@ export function sling(e, v) {
   let held,
     shot,
     until = 0,
-    age = 0,
     idle = 0,
-    burst = []
+    burst = [],
+    kick = 0,
+    kickV = 0
   function stack() {
     balls.length = 0
     if (v === 1) {
@@ -318,48 +303,56 @@ export function sling(e, v) {
   reload()
   function drag(p) {
     if (p !== held) return
-    const dx = clamp(p.x - ax, -0.596, 0),
+    const dx = clamp(p.x - ax, -0.564, 0),
       dy = clamp(p.y - ay, -0.652, 0.461)
     shot.x = ax + dx
     shot.y = ay + dy
-    s.play('rub', p.x, 0.38, 1.07)
+    const tension = clamp(Math.hypot(dx, dy) / 0.78)
+    s.play('rub', p.x, 0.14 + 0.36 * tension, 0.81 + 0.44 * tension)
+  }
+  const gravity = [4.26, 2.48, 1.84][v]
+  function v0() {
+    return Math.min((ay - shot.y) * 7.3 + 0.25, Math.sqrt(Math.max(0, 2 * gravity * (1.058 - shot.y))))
   }
   function run(dt) {
     const bset = shot.flying ? [...balls, shot] : balls
     let impact = 0
     for (let i = bset.length - 1; i >= 0; i--) {
       const a = bset[i]
+      relax(a, dt)
       if (!a.float && !a.rest) {
-        a.vy -= [4.26, 2.48, 1.84][v] * dt
+        a.vy -= gravity * dt
         a.x += dt * a.vx
         a.y += dt * a.vy
         if (a.y < -0.78 + a.r && a.x > 0.01 && a.x < 1.236 && a.y > -0.939 && a.vy < 0) {
           impact = Math.max(impact, -a.vy * 0.68)
           a.y = -0.78 + a.r
+          if (a.vy < -0.3) ring(a, -a.vy)
           a.vy *= -0.51
-          a.vx *= 0.893
+          a.vx *= Math.exp(-dt * 9)
+          a.spin = damp(a.spin || 0, -a.vx / a.r, 26, dt)
           if (Math.abs(a.vy) < 0.024) a.vy = 0
-        }
-        if (a.x > 1.205 - a.r && a.y > -0.798 && a.vx > 0) {
-          a.x = 1.205 - a.r
-          a.vx *= -0.61
-        }
-        if (a.y > 1.22 - a.r && a.vy > 0) {
-          a.y = 1.22 - a.r
-          a.vy *= -0.58
         }
       }
       for (let j = 0; j < i; j++) {
         const b = bset[j]
         if ((a.rest || a.float) && (b.rest || b.float)) continue
-        const imp = contact(a, b)
+        const imp = contact(a, b, b.float ? 0.18 : 0.68)
         if (!imp) continue
+        if ((a.rest || b.rest) && imp > 0.08) for (const other of balls) other.rest = false
         impact = Math.max(impact, imp)
         b.rest = false
         a.rest = false
         if (b.float && !b.popped) {
           for (let k = 0; k < 16; k++)
-            burst.push({ x: b.x, y: b.y, vx: rand(-1.1, 1.1), vy: rand(-1, 1), t: 0.44, col: b.col })
+            burst.push({
+              x: b.x,
+              y: b.y,
+              vx: rand(-1.1, 1.1),
+              vy: rand(-1, 1),
+              t: 0.44,
+              col: b.col,
+            })
           b.popped = true
           s.play('pop', b.x, 0.81)
         }
@@ -370,10 +363,11 @@ export function sling(e, v) {
       if (impact > 1.5) s.buzz(1)
     }
     for (let k = balls.length - 1; k >= 0; k--)
-      if (balls[k].popped || balls[k].y < -1.55 || balls[k].x < -1.42) balls.splice(k, 1)
+      if (balls[k].popped || balls[k].y < -1.55 || balls[k].x < -1.6 || balls[k].x > 1.64) balls.splice(k, 1)
   }
   return {
-    span: 2.83,
+    span: 2.88,
+    state: () => ({ balls, shot, kick }),
     down(p) {
       if (!held && !shot.flying) {
         held = p
@@ -390,20 +384,30 @@ export function sling(e, v) {
         return
       }
       shot.vx = clamp((ax - shot.x) * 10, 2.13, 6.7)
-      shot.vy = (ay - shot.y) * 7.3 + 0.25
+      shot.vy = v0()
+      shot.spin = clamp(-shot.vx * 1.46 + shot.vy * 0.52, -10, 10)
+      kickV = Math.hypot(shot.vx, shot.vy) * 0.71
       shot.flying = true
       until = 2
       s.play('snap', shot.x, 0.71, 0.63)
       s.buzz(2)
     },
     tick(dt) {
-      age += dt
-      if (shot.flying || idle > 0 || burst.length) {
+      const moving = balls.some(
+        (b) => !b.rest && !b.float && (b.y < -0.792 || Math.abs(b.vx) > 0.075 || Math.abs(b.vy) > 0.13),
+      )
+      if (shot.flying || idle > 0 || burst.length || moving) {
         if (shot.flying) {
           until -= dt
           idle = 2
         }
-        for (let step = 0; step < 4; step++) run(dt * 0.25)
+        const n = Math.max(1, Math.ceil(dt * 240))
+        for (let step = 0; step < n; step++) {
+          const ds = dt / n
+          kickV -= (1590 * kick + 21 * kickV) * ds
+          kick += kickV * ds
+          run(ds)
+        }
         for (const b of burst) {
           b.x += dt * b.vx
           b.y += dt * b.vy
@@ -411,7 +415,7 @@ export function sling(e, v) {
           b.t -= dt
         }
         burst = burst.filter((b) => b.t > 0)
-        if (shot.flying && (until <= 0 || shot.y < -1.48 || shot.x < -1.6)) reload()
+        if (shot.flying && (until <= 0 || shot.y < -1.48 || shot.x < -1.6 || shot.x > 1.64)) reload()
         if (!balls.length && !shot.flying) {
           stack()
           e.hint('全部击落 · 新的一组来了')
@@ -421,45 +425,18 @@ export function sling(e, v) {
       }
     },
     paint(c) {
-      shade(c, 1.34, -1.039)
-      tile(
-        c,
-        0.622,
-        -0.886,
-        1.236,
-        0.207,
-        grad(c, 0, -0.79, 0, -0.97, '#dba370', '#ad663d', '#6f432e'),
-        0.052,
-      )
-      stroke(c, 0, -0.782, 1.231, -0.782, 0.039, '#f5d7a1')
-      for (const a of balls) {
-        if (a.float) stroke(c, a.x, a.y, a.x - 0.02, a.y - 0.22, 0.008, '#867156a3')
-        sphere(c, a.x, a.y, a.r, a.col)
-      }
+      shade(c, 1.34, -1.032)
+      catapult(c, ax, ay, shot, balls, kick)
       for (const p of burst) {
         c.globalAlpha = clamp(p.t * 2.8)
-        disc(c, p.x, p.y, 0.028, p.col)
+        disc(c, p.x, p.y, 0.025, p.col)
       }
       c.globalAlpha = 1
-      function wood(x, y, u, w) {
-        stroke(c, x, y, u, w, 0.114, '#754224')
-        stroke(c, x - 0.012, y + 0.014, u - 0.012, w + 0.014, 0.072, '#b77946')
-        stroke(c, x - 0.025, y + 0.03, u - 0.025, w + 0.03, 0.022, '#e7ac67')
-      }
-      wood(ax, -0.978, ax, ay - 0.296)
-      for (const side of [-1, 1]) {
-        const bx = ax + side * 0.107,
-          by = ay + side * 0.09
-        wood(ax, ay - 0.296, bx, by)
-        stroke(c, bx, by, shot.flying ? ax : shot.x, shot.flying ? ay : shot.y, 0.035, '#644235')
-        disc(c, bx, by, 0.044, '#f3a23b')
-        if (side < 0) sphere(c, shot.x, shot.y, shot.r, shot.col)
-      }
       if (held) {
         for (let k = 1; k < 11; k++) {
           const t = k * 0.048,
             x = shot.x + clamp((ax - shot.x) * 10, 2.13, 6.7) * t,
-            y = shot.y + ((ay - shot.y) * 7.3 + 0.25) * t - ([4.26, 2.48, 1.84][v] * t * t) / 2
+            y = shot.y + v0() * t - gravity * t * t * 0.5
           if (x < 1.21 && y < 1.22) disc(c, x, y, 0.029 - 0.0014 * k, '#75442a7c')
         }
       }
@@ -503,7 +480,7 @@ export function trampoline(e, v) {
   function step(dt) {
     for (let i = 1; i < count; i++) {
       let a = net[i]
-      a.v += ((net[i - 1].y + net[i + 1].y - 2 * a.y) * 7600 + (a.rest - a.y) * 91 - a.v * 3.2) * dt
+      a.v += ((net[i - 1].y + net[i + 1].y - 2 * a.y) * 29100 + (a.rest - a.y) * 169 - a.v * 1.9) * dt
     }
     for (let i = 1; i < count; i++) net[i].y += net[i].v * dt
     for (const p of e.hands.values()) {
@@ -514,11 +491,12 @@ export function trampoline(e, v) {
         for (let i = 1; i < count; i++) {
           let a = net[i],
             k = Math.exp(-((a.x - p.x) ** 2) / 0.039)
-          a.y += k * (clamp(p.y, -1, -0.25) - a.y) * 0.72
+          a.v += dt * k * (4320 * (clamp(p.y, -0.96, -0.25) - a.y) - 108 * a.v)
         }
     }
     for (let j = 0; j < balls.length; j++) {
       const b = balls[j]
+      relax(b, dt)
       if (b.held) continue
       b.vy -= dt * 4.67
       b.x += dt * b.vx
@@ -533,20 +511,55 @@ export function trampoline(e, v) {
         b.y = 1.19 - r
         b.vy = -Math.abs(b.vy) * 0.91
       }
-      const idx = Math.round((b.x / 2.08 + 0.5) * count),
-        u = net[idx]
-      if (b.y - r < u.y) {
-        const speed = u.v - b.vy
-        b.y = u.y + r
-        if (speed > 0) {
-          b.vy = clamp(b.vy + speed * 1.682, 0.01, 5)
-          b.vx = clamp(b.vx * 0.955 + (net[idx - 1].y - net[idx + 1].y) * speed * 1.5, -1.88, 1.88)
-          for (let i = 1; i < count; i++) net[i].v -= speed * 0.412 * Math.exp(-((idx - i) ** 2) / 10)
-          if (speed > 0.41) {
-            s.play('soft', b.x, clamp(0.13 * speed, 0.1, 0.72), 1.26)
-            s.buzz(1)
-          }
+      // Integrate the force over the patch of fabric underneath the ball.
+      // Equal and opposite impulses go back to those nodes. An incoming
+      // wave may lift a ball, separating cloth cannot pull it back down.
+      const idx = (b.x / 2.08 + 0.5) * count,
+        left = Math.max(1, Math.floor(idx) - 3),
+        right = Math.min(count - 1, Math.ceil(idx) + 3)
+      const spread = b.r * 9.2 + 0.23
+      let w = 0,
+        y = 0,
+        v = 0,
+        slope = 0
+      for (let i = left; i <= right; i++) {
+        const k = Math.max(0, 1 - ((idx - i) / spread) ** 2) ** 2
+        w += k
+        y += net[i].y * k
+        v += net[i].v * k
+        slope += (k * (net[i + 1].y - net[i - 1].y) * count) / 4.16
+      }
+      y /= w
+      v /= w
+      slope = clamp(slope / w, -0.95, 0.95)
+      const norm = 1 / Math.hypot(1, slope),
+        depth = r - (b.y - y) * norm
+      if (depth > 0) {
+        const speed = (v - b.vy + slope * b.vx) * norm
+        const mass = Math.max(0.29, (b.r / 0.182) ** 2)
+        const impulse = dt * norm * Math.max(0, 2940 * depth + 2.1 * speed)
+        b.vy = clamp(b.vy + impulse, -6.2, 6.2)
+        b.vx = clamp(b.vx - impulse * slope, -2.24, 2.24) * Math.exp(-dt * 3)
+        b.spin = damp(b.spin || 0, -b.vx / b.r, 18, dt)
+        for (let i = left; i <= right; i++) {
+          const k = Math.max(0, 1 - ((idx - i) / spread) ** 2) ** 2
+          net[i].v -= (impulse * (mass / 0.039) * k) / w
         }
+        if (speed > 0.5 && !b.touching) {
+          s.play(
+            'soft',
+            b.x,
+            clamp(0.16 * speed, 0.1, 0.78),
+            clamp(1.14 + (0.142 - r) * 3 + 0.043 * speed, 0.87, 1.61),
+          )
+          ring(b, speed)
+          s.buzz(speed > 3.2 ? 2 : 1, 'soft')
+        }
+        b.touching = true
+      } else b.touching = false
+      if (b.y < -1.12) {
+        b.y = -1.12
+        b.vy = Math.max(0, b.vy)
       }
       for (let k = 0; k < j; k++) if (!balls[k].held) contact(b, balls[k], 0.78)
     }
@@ -554,21 +567,24 @@ export function trampoline(e, v) {
   let active = 8
   return {
     span: 2.73,
+    state: () => ({ balls, net }),
     down(p) {
       pick(p)
       s.buzz(1)
       active = 8
     },
-    up(p) {
+    up(p, cancel) {
       if (p.a) {
         p.a.held = false
-        p.a.vx = clamp(p.vx * 0.43, -3, 3)
-        p.a.vy = clamp(p.vy * 0.43, -4.5, 4.5)
+        p.a.vx = cancel ? 0 : clamp((p.vx || 0) * 0.43, -3, 3)
+        p.a.vy = cancel ? 0 : clamp((p.vy || 0) * 0.43, -4.5, 4.5)
+        p.a.spin = (-p.a.vx * 0.68) / p.a.r
       }
       active = 8
     },
     tick(dt) {
-      for (let k = 0; k < 7; k++) step(dt / 7)
+      const n = Math.max(1, Math.ceil(dt * 360))
+      for (let k = 0; k < n; k++) step(dt / n)
       if (active > 0 || balls.some((b) => Math.abs(b.vy) > 0.16 || Math.abs(b.vx) > 0.14)) {
         e.draw(0.1)
         active -= dt
@@ -576,27 +592,7 @@ export function trampoline(e, v) {
     },
     paint(c) {
       shade(c, 1.13, -1.007)
-      for (const side of [-1, 1]) {
-        stroke(c, side * 1.04, -0.937, side * 1.04, -0.48, 0.081, '#818692')
-        stroke(c, side * 1.033, -0.92, side * 1.033, -0.48, 0.028, '#eff1e4')
-        tile(c, side * 1.04, -0.946, 0.233, 0.086, '#453e48')
-        disc(c, side * 1.04, -0.5, 0.076, '#ef8145')
-      }
-      for (let i = 1; i <= count; i++) {
-        const a = net[i - 1],
-          b = net[i]
-        for (let k = 0; k < 4; k++)
-          stroke(
-            c,
-            a.x,
-            a.y - k * 0.025,
-            b.x,
-            b.y - k * 0.025,
-            0.034,
-            k === 0 ? '#5fbeb2' : k === 3 ? '#314354' : i % 2 ? '#436175' : '#3a5568',
-          )
-      }
-      for (const b of balls) sphere(c, b.x, b.y, b.r, b.col)
+      bed(c, net, balls)
     },
   }
 }

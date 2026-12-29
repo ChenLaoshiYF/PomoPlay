@@ -2,7 +2,7 @@
 
 打开番茄钟，选一处风景，在雨声里捏一只麻薯小猫，或把咸鸭蛋的脆壳一片片剥开。做完一段专注，再去玩具箱挑一个小游戏。全程可以离线，无账号、广告或内购。
 
-[下载 0.3.0](https://github.com/ChenLaoshiYF/PomoPlay/releases/tag/v0.3.0) · [看 22 秒有声演示](https://github.com/ChenLaoshiYF/PomoPlay/releases/download/v0.3.0/PomoPlay-Preview.mp4) · [验收记录](docs/验收记录.md) · [调研与设计](docs/调研与设计.md)
+[下载 0.4.0](https://github.com/ChenLaoshiYF/PomoPlay/releases/tag/v0.4.0) · [看 32 秒有声演示](https://github.com/ChenLaoshiYF/PomoPlay/releases/download/v0.4.0/PomoPlay-Preview.mp4) · [验收记录](docs/验收记录.md) · [调研与设计](docs/调研与设计.md)
 
 ![番茄钟和玩具箱](docs/images/home.jpg)
 
@@ -10,12 +10,36 @@
 
 | 平台 | 下载 | 使用说明 |
 | --- | --- | --- |
-| Windows x64 | [便携 EXE](https://github.com/ChenLaoshiYF/PomoPlay/releases/download/v0.3.0/PomoPlay.exe) | 双击启动，依赖 WebView2 Runtime。无发行者签名。 |
-| 浏览器 | [离线 HTML](https://github.com/ChenLaoshiYF/PomoPlay/releases/download/v0.3.0/PomoPlay.html) | 下载后用近期版本的 Edge 或 Chrome 打开，无需服务器。 |
-| Android | [测试版 APK](https://github.com/ChenLaoshiYF/PomoPlay/releases/download/v0.3.0/PomoPlay-Android.apk) | Android 8.0 起，需要较新的系统 WebView。使用测试签名，已在 Android 14 模拟器安装和操作。 |
-| macOS | [双架构 ZIP](https://github.com/ChenLaoshiYF/PomoPlay/releases/download/v0.3.0/PomoPlay-macOS.zip) | 面向 macOS 12 及以上版本，含 Intel 与 Apple Silicon 两种架构和独立网页。未经 Mac 实机验证、Developer ID 签名和公证。系统拦截时可打开包里的网页。 |
-| HarmonyOS | [Stage 工程](https://github.com/ChenLaoshiYF/PomoPlay/releases/download/v0.3.0/PomoPlay-HarmonyOS-Stage.zip) | 用 DevEco Studio 配置设备签名并构建。商用鸿蒙手机未实测。 |
-| OpenHarmony | [未签名 HAP](https://github.com/ChenLaoshiYF/PomoPlay/releases/download/v0.3.0/PomoPlay-OpenHarmony-unsigned.hap) | 供开发测试，需要匹配的系统和本地签名。已用临时签名在独立虚拟机运行。 |
+| Windows x64 | [便携 EXE](https://github.com/ChenLaoshiYF/PomoPlay/releases/download/v0.4.0/PomoPlay.exe) | 双击启动，依赖 WebView2 Runtime。无发行者签名。 |
+| 浏览器 | [离线 HTML](https://github.com/ChenLaoshiYF/PomoPlay/releases/download/v0.4.0/PomoPlay.html) | 下载后用近期版本的 Edge 或 Chrome 打开，无需服务器。 |
+| Android | [测试版 APK](https://github.com/ChenLaoshiYF/PomoPlay/releases/download/v0.4.0/PomoPlay-Android.apk) | Android 8.0 起，需要较新的系统 WebView。使用测试签名，已在 Android 14 模拟器安装和操作。 |
+| macOS | [双架构 ZIP](https://github.com/ChenLaoshiYF/PomoPlay/releases/download/v0.4.0/PomoPlay-macOS.zip) | 面向 macOS 12 及以上版本，含 Intel 与 Apple Silicon 两种架构和独立网页。未经 Mac 实机验证、Developer ID 签名和公证。系统拦截时可打开包里的网页。 |
+| HarmonyOS | [Stage 工程](https://github.com/ChenLaoshiYF/PomoPlay/releases/download/v0.4.0/PomoPlay-HarmonyOS-Stage.zip) | 用 DevEco Studio 配置设备签名并构建。商用鸿蒙手机未实测。 |
+| OpenHarmony | [未签名 HAP](https://github.com/ChenLaoshiYF/PomoPlay/releases/download/v0.4.0/PomoPlay-OpenHarmony-unsigned.hap) | 供开发测试，需要匹配的系统和本地签名。已用临时签名在独立虚拟机运行。 |
+
+## 0.4.0 的手感变化
+
+打开同一种玩具，试试轻点、长按、拖动和突然松手。普通触屏可以用按住的时长控制力度。设备提供接触宽高或笔压时，指腹和笔尖会留下不同形状的凹痕。几个指头挤到一起时，重叠的区域会分摊压力。
+
+| 试试这个动作 | 观察手下的变化 |
+| --- | --- |
+| 在「麻薯小猫」脸上按住画小圈，再用两指拉开 | 两个指印分别跟随触点，表情贴着表皮一起拉伸。换「慢弹吐司」后指印停留更久，换「摇摇布丁」则会晃过原位。 |
+| 在工坊轻敲「咔嚓咸鸭蛋」，接着在裂口旁按住 | 细缝沿受力区扩展，壳片落下后逐渐停稳。换「金箔蜂蜜胶」往外拉，薄处透出木纹，细丝拉断后收回。 |
+| 缓慢压下「液压粉碎机」，中途抬手 | 印刷罐身逐段起褶，压板升回后仍然留有折痕。切动力沙时，沙片会顺着刀口倾倒、挤在一起。 |
+| 沿着彩虹泡泡板划过，再换气泡纸 | 硅胶从一侧翻到另一侧，塑料气泡泄气后留下褶皱。接触、滑动、破裂和松手分别发声。 |
+| 摇一摇水晶球，然后点池水或划过雨窗 | 球内雪片随水流打转，窗光留在房间一侧。池面波纹使水底变形，游鱼受惊散开，雨滴相遇会并成大滴。 |
+
+![程序内的按压、拉伸、碎裂与切片](docs/images/materials.jpg)
+
+### 从手作到机械
+
+- **旋转陶坊**里把瓶颈收细，看瓶肩如何鼓起。切到青花款，纹样会跟着瓶身走。
+- **沙画转盘**上按住一处等它转起来，再慢慢向外移动。抬手后转盘靠惯性滑一小段，沟边留着挤起来的沙。
+- **顺滑拉链**上捏住拉片，拉到一半反向。两排齿从滑块两端依次咬合或分离，松手时拉片还会轻摆。
+- **牛顿摆**里拖动从左数第二颗球，同时拉起两颗。松手后观察另一端，再换木纹款比较撞击声音与停摆时间。
+- **洗地毯**时快速刷过一条对角线。海绵带着孔洞移动，湿痕和泡沫留在原处，过一会儿才散掉。
+
+![程序内的拉坯、拉链、流沙、海绵、木盘、绳结和弹球](docs/images/workshop.jpg)
 
 ## 第一次怎么玩
 
@@ -61,7 +85,7 @@ npm test
 | macOS | `python tools/macos.py`，需要 Clang 与 ld64.lld，可用 POMO_LLVM 指定工具目录。 |
 | HarmonyOS | `python tools/harmony.py --project-only` 生成 Stage 工程。去掉参数另编译 OpenHarmony HAP，需要 OHOS_BASE_SDK_HOME、26.0.0 SDK 和 hvigor。 |
 
-浏览器测试使用 Python、Playwright 和 Pillow。安装对应浏览器，或将环境变量 `POMO_ENGINE` 设为 `edge` 复用系统 Edge。运行 `python tests/environment.py`、`python tests/regression.py` 和 `python tests/desk.py edge`。更多检查见 [验收记录](docs/验收记录.md)。页面上的调试接口通过 `#lab` 启用。
+浏览器测试使用 Python、Playwright 和 Pillow。安装对应浏览器，或将环境变量 `POMO_ENGINE` 设为 `edge` 复用系统 Edge。运行 `python tests/environment.py`、`python tests/regression.py` 和 `python tests/desk.py edge`。另可用 `python tests/tracking.py` 查看移动指印误差和沉浸视图背景拼接。`tests/lens.py`、`tests/cleaning.py`、`tests/fastener.py` 和 `tests/draws.py` 分别检查菜单切换、刷洗、拉链和工坊绘制。更多检查见 [验收记录](docs/验收记录.md)。页面上的调试接口通过 `#lab` 启用。
 
 ## 开源许可
 

@@ -9,10 +9,12 @@ def run(b,ids):
  out=Image.new('RGB',(5*225,((len(toys)+4)//5)*214),'#f8f6ee')
  for n,(id,col) in enumerate(toys):
     if not ids or id in ids or id not in pack:
-        data=p.evaluate('''id=>{
+        data=p.evaluate('''async id=>{
         const e=lab.stage
         lab.prefs.quality=1;lab.open(lab.toys.find(t=>t.id===id))
-        e.paused=true;e.size(408,408);e.toy.thumbnail?.();e.render(.016)
+        e.paused=true;e.size(408,408)
+        if(id==='fog')await new Promise(resolve=>setTimeout(resolve,100))
+        e.toy.thumbnail?.();e.render(.016)
         return e.canvas.toDataURL('image/png')
         }''',id)
         im=Image.open(io.BytesIO(base64.b64decode(data.split(',')[-1]))).convert('RGBA')
