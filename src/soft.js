@@ -119,7 +119,13 @@ function face(p, z, eyes = 0.277, base = -0.015) {
   ball(p, 0.035, 0.022, 0.016, skin('#8d4d47'), 0, base + 0.012, z + 0.04, 16)
 }
 function cat(p, a, b, i, printed) {
-  const m = skin(a, { accent: b, pattern: 1, gloss: [0.21, 0.51, 0.06][i], grain: [0.39, 0.15, 0.85][i] })
+  const m = skin(a, {
+    accent: b,
+    pattern: 1,
+    phase: i,
+    gloss: [0.21, 0.51, 0.06][i],
+    grain: [0.39, 0.15, 0.85][i],
+  })
   const primary = modify(ball(p, 1, 1, 1, m, 0, 0, 0, 108), (x, y, z) => {
     const t = Math.max(0, y) * Math.exp(-((Math.abs(x) - 0.624) ** 2) / 0.031 - (z * z) / 0.06)
     const xx = x * (1 - 0.092 * y)
@@ -158,10 +164,64 @@ function cat(p, a, b, i, printed) {
           12,
         )
       }
-    const foot = ball(p, 0.199, 0.109, 0.17, skin(a, { grain: 0.3 }), s * 0.415, -0.636, 0.338, 28)
+    // Moulded paws and individual toe creases ride the same deformation cage as the body.
+    const cream = skin(i === 1 ? '#fff2f5' : '#fff5e3', { grain: 0.48, gloss: 0.16 })
+    const foot = ball(p, 0.204, 0.139, 0.19, cream, s * 0.39, -0.57, 0.486, 34)
+    for (const j of [-1, 1]) {
+      const x = s * 0.39 + j * 0.051
+      cord(
+        p,
+        [
+          [x, -0.575, 0.672],
+          [x, -0.615, 0.663],
+          [x, -0.65, 0.633],
+        ],
+        0.005,
+        skin('#d59f83', { gloss: 0.08 }),
+        8,
+      )
+    }
+    if (printed) {
+      const eye = ball(
+        p,
+        0.069,
+        0.087,
+        0.043,
+        skin('#392226', { gloss: 0.93, grain: 0.015 }),
+        s * 0.301,
+        0.019,
+        0.702,
+        34,
+      )
+      eye.rotation.y = s * 0.218
+      ball(p, 0.016, 0.018, 0.008, flat('#fffcf3'), s * 0.3 - 0.012, 0.049, 0.741, 14)
+      ball(p, 0.007, 0.008, 0.006, flat('#ffe9c4'), s * 0.3 + 0.023, -0.004, 0.742, 12)
+      const fore = ball(p, 0.126, 0.182, 0.087, cream, s * 0.508, -0.32, 0.554, 32)
+      fore.rotation.z = -s * 0.46
+      fore.rotation.x = 0.36
+    }
     foot.rotation.z = s * 0.15
   }
-  if (printed) return primary
+  const tail = skin(b, { grain: 0.43, gloss: 0.18 })
+  cord(
+    p,
+    [
+      [0.42, -0.43, -0.31],
+      [0.8, -0.415, -0.4],
+      [1.021, -0.26, -0.33],
+      [1.095, -0.035, -0.247],
+      [1.047, 0.101, -0.164],
+    ],
+    0.102,
+    tail,
+    28,
+  )
+  ball(p, 0.106, 0.112, 0.111, skin(a, { grain: 0.55 }), 1.044, 0.102, -0.163, 25)
+  if (printed) {
+    const nose = ball(p, 0.048, 0.034, 0.025, skin('#a9574d', { gloss: 0.51 }), 0, -0.024, 0.747, 24)
+    modify(nose, (x, y, z) => [x * (1 + y * 9), y, z])
+    return primary
+  }
   face(p, 0.708, 0.302, -0.038)
   for (const j of [-1, 0, 1]) {
     const y = 0.462 + 0.038 * Math.abs(j)
@@ -387,7 +447,9 @@ export function soft(kind) {
       g.applyMatrix4(o.matrixWorld)
       const at = g.attributes.position
       const binding = l.bind(at.array)
-      g.setAttribute('rest', new T.BufferAttribute(binding.points, 3))
+      // Decals must follow the mesh even when the pressure cage is reoriented.
+      g.setAttribute('rest', new T.BufferAttribute(binding.points.slice(), 3))
+      o.userData.pressRest = new T.BufferAttribute(binding.points, 3)
       g.setAttribute('pinch', new T.BufferAttribute(new Float32Array(at.count), 1))
       o.frustumCulled = false
       o.position.set(0, 0, 0)
@@ -412,12 +474,47 @@ export function soft(kind) {
     const floor = e.rig ? new Ground(e, caster, floorHeights[kind], 0.235) : null
     let idle = false,
       settle = 0
+    // Rotate the actual mesh, then embed its rest coordinates in the world-space
+    // lattice again. This keeps ray hits, pressure and gravity in the same frame.
+    let turning = 0,
+      direction = 1,
+      turns = 0
+    function rotate(dir) {
+      if (turning || e.hands.size || wax) return
+      direction = dir
+      turning = e.prefs.gentle ? 0.001 : 0.36
+      e.draw(0.65)
+    }
+    function turnStep(dt) {
+      turning = Math.max(0, turning - dt)
+      const t = 1 - turning / 0.36
+      root.rotation.y = direction * Math.PI * 0.5 * t * t * (3 - 2 * t)
+      if (!turning) {
+        for (const { g, binding } of parts) {
+          const xyz = binding.points
+          for (let k = 0; k < xyz.length; k += 3) {
+            const x = xyz[k]
+            xyz[k] = direction * xyz[k + 2]
+            xyz[k + 2] = -direction * x
+          }
+          l.bind(xyz, binding)
+        }
+        root.rotation.y = 0
+        turns = (turns + direction + 4) % 4
+        for (const v of [l.d, l.v, l.hist]) v.fill(0)
+        taps.length = l.dents.length = 0
+        idle = false
+        settle = 0
+      }
+      floor?.refresh()
+    }
     function press(p) {
+      if (turning) return
       const hit = e.hit(p, [root])
       if (!hit) return
       const { point, object, face } = hit
       const a = object.geometry.attributes.position
-      const rest = object.geometry.attributes.rest
+      const rest = object.userData.pressRest
       const vertex = (k) => V().fromBufferAttribute(a, k)
       const w = T.Triangle.getBarycoord(point, vertex(face.a), vertex(face.b), vertex(face.c), V())
       const q = V()
@@ -452,6 +549,10 @@ export function soft(kind) {
     }
     return {
       span: kind === 'paw' || kind === 'pudding' || kind === 'toast' ? 2.72 : 2.64,
+      rotate: wax ? null : rotate,
+      get turns() {
+        return turns
+      },
       down: press,
       move(p) {
         if (!p.touch) return press(p)
@@ -480,6 +581,10 @@ export function soft(kind) {
         }
       },
       tick(dt) {
+        if (turning) {
+          turnStep(dt)
+          if (turning) return
+        }
         const touches = taps.slice()
         for (let j = taps.length - 1; j >= 0; j--) {
           taps[j].remaining -= dt

@@ -195,6 +195,28 @@ const frag =
  float t=length((B.xy-vec2(.0,.0))*vec2(.77,1.));
  float edge=smoothstep(.68,.95,t)*.28;
  albedo=mix(paint,accent,clamp(.22+B.y*.33+edge,0.,.84));
+ // Irregular tabby patches wrap from forehead to spine. Small defects and
+ // the mould parting line stay attached to the object as it deforms.
+ vec2 fur=vec2(atan(B.x,B.z)*.62,B.y);
+ float mottled=noise(fur*16.)*.036+noise(fur*47.)*.01;
+ float cap=smoothstep(.36,.46,B.y+abs(B.x)*.42+mottled-.18*B.z);
+ float nape=smoothstep(.03,.52,-B.z);
+ float saddle=clamp(cap+nape*.78,0.,1.);
+ albedo=mix(albedo,accent,saddle*.55);
+ float bands=sin(15.*fur.x+2.5*sin(B.y*5.)+noise(fur*6.)*1.3);
+ albedo=mix(albedo,accent*vec3(.81,.67,.59),saddle*smoothstep(.35,.94,bands)*.46);
+ float bib=1.-smoothstep(.37,.48,length(vec2(B.x*.85,B.y+.36))+mottled);
+ albedo=mix(albedo,vec3(1.,.964,.894),bib*smoothstep(.1,.42,B.z)*.8);
+ float seam=1.-smoothstep(.002,.009,abs(B.z+.025+mottled*.19));
+ float flour=noise(uv*75.)*noise(uv*146.);
+ albedo+=vec3(.074,.065,.056)*(flour-.22)+.018*seam;
+ albedo*=1.-.041*(1.-smoothstep(.005,.019,abs(B.z+.039)));
+ if(phase>1.5){
+   float nap=noise(vec2(fur.x*490.,fur.y*110.+sin(fur.x*32.)*1.5));
+   albedo+=(nap-.5)*.105;
+ }else if(phase>.5){
+   albedo+=smoothstep(.88,.99,noise(uv*54.))*.15;
+ }
  float cheeks=length((vec2(abs(B.x),B.y)-vec2(.445,-.118))*vec2(1.,1.67));
  albedo=mix(albedo,vec3(1.,.39,.35),.57*(1.-smoothstep(.015,.186,cheeks))*smoothstep(.04,.46,B.z));
  }else if(pattern==2.){
@@ -400,15 +422,19 @@ const frag =
   float lightDot=dotStamp(eye+vec2(sign(B.x)*.013,-.026),vec2(.015));
   if(kitty){
     float whisker=0.;
-    for(int k=0;k<2;k++){
-     float y=float(k)*.078-.081;
-     whisker+=lineStamp(p,vec2(.553,y),vec2(.705,y+.038),.011);
+    for(int k=0;k<3;k++){
+     float y=float(k)*.052-.102;
+     whisker+=lineStamp(p,vec2(.532,y),vec2(.736,y+.052*float(k-1)),.0075);
+     vec2 spot=vec2(.164+.061*float(k),-.073-.026*float(k==1?1:0));
+     whisker+=dotStamp(p-spot,vec2(.009,.008))*.68;
     }
     albedo=mix(albedo,vec3(.616,.253,.174),clamp(whisker,0.,1.));
     vec2 stripe=p-vec2(.15,.452);
     stripe.x+=stripe.y*.22;
     float stripes=max(dotStamp(stripe,vec2(.044,.095)),dotStamp(p-vec2(0.,.421),vec2(.045,.121)));
-    albedo=mix(albedo,accent*.938,stripes);
+    albedo=mix(albedo,accent*vec3(.85,.71,.65),stripes*.78);
+    float pawShade=length((p-vec2(.514,-.35))*vec2(1.3,1.));
+    albedo*=1.-.15*(1.-smoothstep(.10,.225,pawShade));
     float y=-.082+12.1*(p.x-.063)*(p.x-.063);
     eyes=max(eyes,(1.-smoothstep(.009,.017,abs(p.y-y)))*(1.-smoothstep(.112,.124,p.x)));
     eyes=max(eyes,dotStamp(p-vec2(0.,-.027),vec2(.037,.025)));

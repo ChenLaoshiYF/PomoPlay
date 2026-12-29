@@ -14,11 +14,14 @@ export function shift(s, n, months = 0) {
 }
 export const monday = (s) => shift(s, -((date(s).getDay() + 6) % 7))
 export const days = (a, b) => Math.round((date(a) - date(b)) / 86400000)
+// Days between successive reviews, measured from each scheduled date.
+export const reviews = [1, 2, 4, 7, 15, 30]
 export function nextDate(t) {
+  if (t.repeat === '间隔复习') return shift(t.day, reviews[t.round || 0])
   let s = shift(t.day, t.repeat === '每周' ? 7 : 1)
   if (t.repeat === '工作日') while ([0, 6].includes(date(s).getDay())) s = shift(s, 1)
-  if (t.repeat === '每月') {
-    s = shift(t.day, 0, 1)
+  if (t.repeat === '每月' || t.repeat === '每年') {
+    s = shift(t.day, 0, t.repeat === '每年' ? 12 : 1)
     s =
       s.slice(0, 8) +
       pad(Math.min(t.anchor || +t.day.slice(-2), new Date(+s.slice(0, 4), +s.slice(5, 7), 0).getDate()))
@@ -28,6 +31,7 @@ export function nextDate(t) {
 export function finish(db, t, now = iso()) {
   t.done = t.done ? '' : now
   if (!t.done || !t.repeat || t.repeat === '不重复' || t.next) return
+  if (t.repeat === '间隔复习' && t.round >= reviews.length) return
   const copy = {
     ...t,
     id: ++db.seq,
@@ -37,6 +41,7 @@ export function finish(db, t, now = iso()) {
     alerted: false,
     anchor: t.anchor || +t.day.slice(-2),
   }
+  if (t.repeat === '间隔复习') copy.round = (t.round || 0) + 1
   t.next = copy.id
   db.rows.push(copy)
 }
@@ -88,6 +93,8 @@ export function readPlan(text) {
     for (const k of ['tag', 'body', 'time', 'end', 'mood', 'repeat', 'done'])
       if (typeof t[k] !== 'string') throw Error()
     if (t.anchor !== undefined && (!Number.isInteger(t.anchor) || t.anchor < 1 || t.anchor > 31))
+      throw Error()
+    if (t.round !== undefined && (!Number.isInteger(t.round) || t.round < 0 || t.round > reviews.length))
       throw Error()
     ids.add(t.id)
   }

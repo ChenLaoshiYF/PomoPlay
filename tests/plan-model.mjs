@@ -14,3 +14,8 @@ assert.equal(monday('2027-01-03'), '2026-12-28')
 assert.equal(days('2027-01-03', '2026-12-28'), 6)
 assert.equal(streak({ logs: ['2026-12-31', '2027-01-01'] }, '2027-01-02'), 2)
 assert.throws(() => readPlan('{"rows":[{}]}'))
+assert.equal(nextDate({ day: '2028-02-29', repeat: '每年' }), '2029-02-28')
+const review = { seq: 1, rows: [{ id: 1, day: '2026-12-30', repeat: '间隔复习' }] }
+for (let i = 0; i < 7; i++) finish(review, review.rows[i])
+assert.equal(review.rows.length, 7)
+assert.equal(review.rows[2].day, '2027-01-02')

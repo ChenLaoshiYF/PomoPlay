@@ -1,6 +1,6 @@
 """Render sample data only in an isolated browser context."""
 from view import launch,sync_playwright,url,VOID,P
-out=P.parent.parent/'outputs/PomoPlay-0.5.0'
+out=P.parent.parent/'outputs/PomoPlay-0.6.0'
 out.mkdir(parents=True,exist_ok=True)
 with sync_playwright() as s:
  b=launch(s)

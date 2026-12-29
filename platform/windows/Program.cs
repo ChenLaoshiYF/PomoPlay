@@ -9,8 +9,8 @@ using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 [assembly:AssemblyTitle("番茄小憩 · PomoPlay")]
 [assembly:AssemblyProduct("PomoPlay")]
-[assembly:AssemblyFileVersion("0.5.0.0")]
-[assembly:AssemblyVersion("0.5.0.0")]
+[assembly:AssemblyFileVersion("0.6.0.0")]
+[assembly:AssemblyVersion("0.6.0.0")]
 class Program {
  static string app = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"PomoPlay");
  [DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr value);
@@ -57,7 +57,13 @@ class Program {
     const string page="https://pomoplay.invalid/index.html";
     core.SetVirtualHostNameToFolderMapping("pomoplay.invalid",assets,CoreWebView2HostResourceAccessKind.Deny);
     core.NavigationStarting+=(sender,a)=>{if(a.Uri!=page && !(test&&a.Uri==page+"#lab"))a.Cancel=true;};
-    core.NewWindowRequested+=(sender,a)=>a.Handled=true;
+    core.NewWindowRequested+=(sender,a)=>{
+     a.Handled=true;
+     if(a.IsUserInitiated && (a.Uri=="https://chenlaoshiyf.github.io/PomoPlay/" || a.Uri=="https://github.com/ChenLaoshiYF/PomoPlay/releases/latest")){
+      try{System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(a.Uri){UseShellExecute=true});}
+      catch(System.ComponentModel.Win32Exception){MessageBox.Show("请复制网址到浏览器打开："+a.Uri);}
+     }
+    };
     core.ContainsFullScreenElementChanged+=(sender,a)=>{
      if(core.ContainsFullScreenElement){
       oldBounds=f.Bounds;oldState=f.WindowState;

@@ -15,7 +15,7 @@ function lathe(root, profile, m, bulge = 0) {
   g.computeVertexNormals()
   return mesh(root, g, m)
 }
-function scaleRing(material) {
+function scaleRing(material, step = 1, end = 0) {
   const c = surface(3072, 188),
     w = c.canvas.width
   c.clearRect(0, 0, w, 188)
@@ -26,11 +26,12 @@ function scaleRing(material) {
   for (let i = 0; i < 60; i++) {
     const x = ((i + 0.5) * w) / 60
     c.fillRect(x - (i % 5 ? 3 : 5), i % 5 ? 116 : 88, i % 5 ? 6 : 10, i % 5 ? 41 : 69)
-    if (i % 5 === 0) c.fillText(String(i), x, 42)
+    if (i % 5 === 0) c.fillText(String(i ? i * step : end), x, 42)
   }
   const map = new T.CanvasTexture(c.canvas)
   map.wrapS = T.RepeatWrapping
   map.anisotropy = 4
+  material.uniforms.dialInk?.value.dispose()
   material.uniforms.dialInk = { value: map }
   material.defines = { TOMATO_SCALE: 1 }
 }
@@ -69,9 +70,13 @@ export function Clock(e, timer, onAdjust) {
   let r = 0,
     dest = 0,
     grab = null,
+    pitch = 0.234,
     tilt = 0,
+    velocity = 0,
+    target = 0,
     lastMinute = -1
   const current = () => timer.remaining / 60000
+  const units = () => (timer.s.dur[timer.s.mode] > 60 ? 2 : 1)
   if (e.renderer) {
     const root = group(e.root, 0, -0.028, 0)
     root.rotation.x = 0.234
@@ -117,7 +122,7 @@ export function Clock(e, timer, onAdjust) {
     mark.lineTo(-0.06, -0.181)
     mark.lineTo(0.06, -0.181)
     mesh(root, new T.ShapeGeometry(mark), flat('#fff6df'), 0, 0, 1.029)
-    scaleRing(red)
+    let ringKey = ''
     for (let i = 0; i < 7; i++) leaf(top, i)
     ball(top, 0.184, 0.09, 0.18, skin('#58912f'), 0, 0.755, 0)
     cord(
@@ -135,15 +140,28 @@ export function Clock(e, timer, onAdjust) {
     ball(top, 0.06, 0.041, 0.062, skin('#83b448'), -0.079, 0.968, -0.046)
     const floor = new Ground(e, root, -0.809, 0.22)
     let needsRest = false
-    var animate = () => {
+    var animate = (dt) => {
+      const end = timer.s.dur[timer.s.mode] === units() * 60 && current() > units() * 30 ? units() * 60 : 0
+      if (ringKey !== units() + ':' + end) {
+        scaleRing(red, units(), end)
+        ringKey = units() + ':' + end
+      }
+      floor.mesh.visible = !e.fold
+      const desired = 0.234 + clamp(((e.hingeAngle ?? 90) - 90) * 0.003, -0.12, 0.22)
+      pitch = damp(pitch, desired, 12, dt)
+      root.rotation.x = pitch
       top.rotation.y = r
       root.rotation.z = tilt
-      if (Math.abs(tilt) > 0.002 || needsRest) floor.refresh()
+      root.position.x = -0.39 * Math.sin(tilt)
+      root.position.y = -0.028 + 0.31 * Math.abs(Math.sin(tilt))
+      if (Math.abs(pitch - desired) > 0.0001 || Math.abs(tilt) > 0.002 || needsRest) floor.refresh()
       needsRest = Math.abs(tilt) > 0.002
     }
   }
   function change(p) {
     if (!grab || grab.id !== p.id) return
+    target = -0.27 * Math.tanh(1.85 * (p.x - p.ox)) * (e.prefs.gentle ? 0.38 : 1)
+    if (grab.locked || timer.running || timer.progress > 0) return
     const min = clamp(Math.round(grab.start - (p.x - p.ox) * 12 + (p.y - p.oy) * 4), 1, 120)
     if (min !== timer.s.dur[timer.s.mode]) {
       onAdjust(min)
@@ -153,25 +171,39 @@ export function Clock(e, timer, onAdjust) {
   }
   return {
     span: 2.18,
+    get tilt() {
+      return tilt
+    },
     down(p) {
       if (Math.hypot(p.x, p.y) > 0.99 || grab) return
-      if (timer.running || timer.progress > 0) {
-        e.notify?.('暂停并重置后可旋转调时')
-        return
-      }
-      grab = { id: p.id, start: current() }
+      grab = { id: p.id, start: current(), locked: timer.running || timer.progress > 0 }
       e.sound.play('key', p.x, 0.5)
     },
     move: change,
     up(p) {
-      if (grab?.id === p.id) grab = null
+      if (grab?.id === p.id) {
+        grab = null
+        target = 0
+        if (!e.prefs.gentle) velocity -= clamp(p.vx || 0, -4, 4) * 0.19
+        e.draw(1)
+      }
     },
     tick(dt) {
       const min = current()
-      dest = (-tau * min) / 60
+      dest = (-tau * min) / (60 * units())
       if (lastMinute === -1) r = dest
       r = damp(r, dest, grab ? 34 : 17, dt)
-      tilt = damp(tilt, grab ? -0.036 : 0, 13, dt)
+      if (Math.abs(dest - r) > 0.0002) e.draw(0.1)
+      // Integrate a damped restoring torque in short steps at low frame rates.
+      const n = Math.ceil(dt * 120),
+        h = dt / n
+      for (let i = 0; i < n; i++) {
+        velocity +=
+          ((grab ? 290 : 142) * Math.sin(target - tilt) - (grab ? 28 : e.prefs.gentle ? 24 : 10) * velocity) *
+          h
+        tilt = clamp(tilt + h * velocity, -0.34, 0.34)
+      }
+      if (!grab && Math.abs(tilt) + Math.abs(velocity) > 0.001) e.draw(0.09)
       lastMinute = min
       animate?.(dt)
     },
@@ -184,6 +216,8 @@ export function Clock(e, timer, onAdjust) {
           c.beginPath()
           c.ellipse(0.05, 0.81, 0.75, 0.093, 0, 0, tau)
           c.fill()
+          c.translate(-0.39 * Math.sin(tilt), -0.31 * Math.abs(Math.sin(tilt)))
+          c.rotate(-tilt)
           const g = c.createRadialGradient(-0.37, -0.4, 0.04, 0, 0, 1.03)
           g.addColorStop(0, '#ff9361')
           g.addColorStop(0.48, '#fc5440')
@@ -211,7 +245,8 @@ export function Clock(e, timer, onAdjust) {
             if (Math.cos(angle) < 0.14) continue
             const x = Math.sin(angle)
             c.fillRect(x, 0.113, i % 5 ? 0.01 : 0.021, i % 5 ? 0.063 : 0.1)
-            if (i % 5 === 0) c.fillText(i, x, 0.084)
+            if (i % 5 === 0)
+              c.fillText(i ? i * units() : current() > units() * 57 ? units() * 60 : 0, x, 0.084)
           }
           c.fillRect(-0.957, 0.251, 1.914, 0.012)
           c.fillText('▲', 0, 0.423)

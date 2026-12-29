@@ -241,7 +241,7 @@ export function Workshop({
     'scene',
     `<div id="workOverlay">
    <div id="benchStats"></div><div id="quickOps">
-   ${btn('wUndo', Undo2, '撤销上一步') + btn('wRedo', Redo2, '重做') + btn('wReset', RotateCcw, '重新制作') + btn('wScan', Scan, '沉浸模式')}</div>
+   ${btn('wUndo', Undo2, '撤销上一步') + btn('wRedo', Redo2, '重做') + btn('wQuarter', Rotate3D, '旋转 90°') + btn('wReset', RotateCcw, '重新制作') + btn('wScan', Scan, '沉浸模式')}</div>
    <div id="rack"><div id="tipline"><span id="workTip"></span>${btn('panelMobile', Settings2, '打开配方和调泥面板', '配方')}</div>
    <div id="toolScroll">${actions.map(([id, label, hint], j) => `<button type="button" data-act="${id}" title="${hint}" aria-label="${label}">${icon(tools[j])}<span>${label}</span></button>`).join('')}
    ${btn('wGather', Merge, '把散开的泥聚回原形，保留混合后的颜色', '收团')}</div>
@@ -891,6 +891,14 @@ export function Workshop({
       selectTab(0)
       content.scrollTop = 0
       toast(ok ? '作品已保存在本机' : '本机存储不可用，本次打开期间可恢复')
+    }
+  }
+  $('wQuarter').onclick = () => {
+    stage.cancel()
+    const t = live()
+    if (t) {
+      t.quarter = Math.PI / 2
+      stage.draw(0.5)
     }
   }
   $('workTab').onclick = () => {

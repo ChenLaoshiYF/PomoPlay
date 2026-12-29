@@ -1,3 +1,5 @@
+import { glyph } from './controls.js'
+import { about } from './desk.js'
 import notebookCss from './notebook.css'
 import { band, rings, windowArt, study } from './plan-art.js'
 import {
@@ -75,6 +77,9 @@ export function Planner({ storage, timer, logo, open, toggle, confirmChange, sou
   entry.id = 'planTab'
   entry.innerHTML = icon(CalendarCheck) + '计划'
   document.getElementById('mainNav').prepend(entry)
+  const lane = document.createElement('button')
+  lane.id = 'todayLane'
+  document.getElementById('catalog').prepend(lane)
   const stats = document.getElementById('stats')
   const badge = document.createElement('button')
   badge.id = 'taskBadge'
@@ -119,7 +124,24 @@ export function Planner({ storage, timer, logo, open, toggle, confirmChange, sou
     }
     alarm = setTimeout(() => (notice.hidden = true), ms)
   }
+  function today() {
+    page = 0
+    day = iso()
+    filter = '当天'
+    query = tag = ''
+    hideDone = false
+    if (panel.hidden) show()
+    else render()
+  }
+  lane.onclick = today
   function sync() {
+    const rows = tasks().filter((t) => t.day === iso())
+    const next = rows
+      .filter((t) => !t.done)
+      .sort((a, b) => a.q - b.q || (a.time || 'zz').localeCompare(b.time || 'zz'))[0]
+    lane.innerHTML = `${band}<span><strong>今日计划　${rows.filter((t) => t.done).length}/${rows.length}</strong><small>${next ? esc([next.time, next.title].filter(Boolean).join('  ')) : rows.length ? '今天的计划都完成啦' : '写下今天的第一件事'}</small></span>${icon(ChevronRight)}`
+    document.documentElement.dataset.pomoSkin = db.skin
+
     const t = active()
     stats.hidden = !!t
     badge.hidden = !t
@@ -139,16 +161,37 @@ export function Planner({ storage, timer, logo, open, toggle, confirmChange, sou
     if (!panel.hidden) return
     previous = document.activeElement
     panel.hidden = false
+    if (!prefs.gentle)
+      panel.animate?.(
+        [
+          { opacity: 0, transform: 'translateY(9px)' },
+          { opacity: 1, transform: 'none' },
+        ],
+        { duration: 185, easing: 'ease-out' },
+      )
     document.getElementById('app').inert = true
     render()
     ;(find('.pcoverline .avatar') || find('[data-do="exit"]')).focus()
     if (blocked) message('本机计划数据无法读取，已停止覆盖。请先备份。')
   }
+  const clock = document.getElementById('viewport')
+  function restoreClock() {
+    if (panel.contains(clock)) document.getElementById('toyFoot').before(clock)
+  }
   function close() {
+    restoreClock()
     sheet = null
     panel.hidden = true
     document.getElementById('app').inert = false
-    previous?.focus()
+    if (!prefs.gentle)
+      document.getElementById('app').animate?.(
+        [
+          { opacity: 0.55, transform: 'scale(.992)' },
+          { opacity: 1, transform: 'none' },
+        ],
+        { duration: 160, easing: 'ease-out' },
+      )
+    previous?.focus({ preventScroll: true })
   }
   function back() {
     if (panel.hidden) return false
@@ -388,7 +431,13 @@ export function Planner({ storage, timer, logo, open, toggle, confirmChange, sou
     return `<div class="metrics"><div>专注分钟<b>${total(a)}</b></div><div>番茄次数<b>${a.length}</b></div><div>完成任务<b>${done.length}</b></div></div><h3>${start} 至 ${shift(end, -1)}</h3><div class="bars">${series.map((v, i) => `<div><small>${v || ''}</small><span style="height:${(v * 120) / Math.max(...series, 1) + 2}px"></span>${mode === 3 ? i + 1 : +shift(start, i).slice(-2)}</div>`).join('')}</div><h3>专注记录</h3>${
       a
         .reverse()
-        .map((f) => `<p>${f.day}　${esc(by(f.id)?.title || '自由专注')}　${f.minutes} 分钟</p>`)
+        .map((f) =>
+          btn(
+            'record:' + db.focus.indexOf(f),
+            esc(f.day + '　' + (by(f.id)?.title || '自由专注') + '　' + f.minutes + ' 分钟　✎'),
+            'record',
+          ),
+        )
         .join('') || '<p>完成一次番茄钟后，记录会出现在这里。</p>'
     }${done.map((t) => row(t, true)).join('')}`
   }
@@ -399,13 +448,14 @@ export function Planner({ storage, timer, logo, open, toggle, confirmChange, sou
     return `<div class="pstart"><div class="focushead">${btn('nav:4', icon(NotebookPen), '', '专注记录')}${chip('mode:0', '番茄钟', !sub[5])}${chip('mode:1', '正计时', sub[5])}${btn('audio', icon(Headphones), '', '白噪音')}${btn('duration', icon(Settings2), '', '调整时长')}</div>
  ${sub[5] ? btn('zero', '重置秒表', 'pick') : btn('pick', esc(active()?.title || by(picked)?.title || '选择专注计划') + '　✎', 'pick')}
  ${btn('duration', '<b id="dial"></b>', 'dial', '设置时长')}
- ${btn('begin', sub[5] ? (since ? '暂停' : '开始计时') : timer.running ? '暂停' : timer.progress ? '继续' : timer.s.mode && !picked ? '开始休息' : '开始专注', 'begin')}
+ ${btn('begin', sub[5] ? (since ? '暂停' : '开始计时') : timer.running ? '暂停' : timer.progress ? '继续' : timer.s.mode && !picked ? '开始' + phases[timer.s.mode] : '开始专注', 'begin')}
  ${study}<div class="suggest"><strong>常用专注</strong>${btn('exit', '去小憩 ↗')}</div><div class="presets">${['阅读 30', '学习 45', '工作 25', '写作 40', '冥想 10', '运动 20', '练琴 30', '整理 15', '复习 50'].map((x) => btn('quick:' + x.split(' ')[1], x + ' 分钟')).join('')}</div></div>`
   }
   function notebook() {
     return `<div class="pcover">${band}<div class="pcoverline">${btn('exit', logo, 'avatar', '返回番茄小憩')}<label>${day.slice(0, 4)}.<br>${day.slice(5, 7)}月${day.slice(-2)}日<input type="date" aria-label="日期" value="${day}"></label>${btn('inbox', icon(Inbox), 'round', '全部待办') + btn('more', icon(CircleEllipsis), 'round', '更多操作')}</div></div>`
   }
   function render(keep = false) {
+    restoreClock()
     const top = keep ? find('.pbody')?.scrollTop || 0 : 0
     const score = live().reduce((n, t) => n + Number(!!t.done) + t.logs.length, 0) + db.focus.length
     panel.dataset.skin = db.skin
@@ -421,6 +471,14 @@ export function Planner({ storage, timer, logo, open, toggle, confirmChange, sou
  <div class="pswitch">${modes[page].map((s, i) => chip('mode:' + i, s, sub[page] === i)).join('')}</div></div>
  ${[board, calendar, journal, journal, review, focusPage][page]()}</div></div>
  ${page === 4 ? '' : btn('add', icon(Plus), 'padd', '新建' + names[current()])}</div>`
+    if (page === 5 && !sub[5] && !document.getElementById('app').classList.contains('playing')) {
+      const dial = find('.dial'),
+        wrap = document.createElement('div')
+      wrap.className = 'dial liveDial'
+      dial.replaceWith(wrap)
+      dial.className = 'timeLabel'
+      wrap.append(clock, dial)
+    }
     find('.pbody').scrollTop = top
     for (const el of panel.querySelectorAll('input[type=date]'))
       el.onchange = (e) => {
@@ -432,7 +490,7 @@ export function Planner({ storage, timer, logo, open, toggle, confirmChange, sou
       }
     find('.pside').insertAdjacentHTML(
       'beforeend',
-      `<div class="pnav">${btn('nav:0', icon(CalendarDays) + '做计划', page === 0 ? 'here' : '') + btn('nav:1', icon(PanelsTopLeft) + '视图', page === 1 ? 'here' : '') + btn('add', icon(Plus), 'blackplus', '添加') + btn('nav:5', icon(Hourglass) + '专注', page === 5 ? 'here' : '') + btn('mine', icon(UserRound) + '我的', page >= 2 && page < 5 ? 'here' : '')}</div>`,
+      `<div class="pnav">${btn('nav:0', glyph('plans') + '做计划', page === 0 ? 'here' : '') + btn('nav:1', glyph('calendar') + '视图', page === 1 ? 'here' : '') + btn('add', glyph('add'), 'blackplus', '添加') + btn('nav:5', glyph('timer') + '专注', page === 5 ? 'here' : '') + btn('mine', glyph('account') + '我的', page >= 2 && page < 5 ? 'here' : '')}</div>`,
     )
     const week = find('.pweek')
     if (week) {
@@ -479,7 +537,7 @@ export function Planner({ storage, timer, logo, open, toggle, confirmChange, sou
       `<label>${label}<input name="${name}" type="${type}" value="${esc(t[name])}" ${more}></label>`
     const select = (name, label, options) =>
       `<label>${label}<select name="${name}">${options.map((s, i) => `<option value="${name === 'q' ? i : s}" ${(name === 'q' ? i : s) === t[name] ? 'selected' : ''}>${s || '未选择'}</option>`).join('')}</select></label>`
-    modal(
+    const form = modal(
       (t.id ? '编辑' : '新建') + names[t.kind],
       input('title', '标题', 'text', 'required maxlength="160" placeholder="写下这件事…"') +
         '<div class="pair">' +
@@ -487,7 +545,7 @@ export function Planner({ storage, timer, logo, open, toggle, confirmChange, sou
         input('tag', '分类', 'text', 'maxlength="40" placeholder="学习、生活…"') +
         '</div>' +
         (task
-          ? `<div class="pair">${select('q', '优先级', quad)}${select('repeat', '重复 · 完成后生成', ['不重复', '每天', '工作日', '每周', '每月'])}${input('time', '开始时间', 'time') + input('end', '结束时间', 'time') + input('minutes', '每次专注（分钟）', 'number', 'min="1" max="120" required') + input('target', '预计番茄数', 'number', 'min="1" max="9999" required')}</div><label class="rem"><input type="checkbox" name="rem" ${t.rem ? 'checked' : ''}> 开始时提醒（应用运行时有效）</label>`
+          ? `<div class="pair">${select('q', '优先级', quad)}${select('repeat', '重复 · 完成后生成', ['不重复', '每天', '工作日', '每周', '每月', '每年', '间隔复习'])}${input('time', '开始时间', 'time') + input('end', '结束时间', 'time') + input('minutes', '每次专注（分钟）', 'number', 'min="1" max="120" required') + input('target', '预计番茄数', 'number', 'min="1" max="9999" required')}</div><label class="rem"><input type="checkbox" name="rem" ${t.rem ? 'checked' : ''}> 开始时提醒（应用运行时有效）</label>`
           : '') +
         (habit ? input('target', '挑战天数', 'number', 'min="1" max="9999" required') : '') +
         (note ? select('mood', '心情', ['', '开心', '平静', '期待', '疲惫', '焦虑', '难过']) : '') +
@@ -514,6 +572,7 @@ export function Planner({ storage, timer, logo, open, toggle, confirmChange, sou
           .filter(Boolean)
         if (d.day !== t.day || d.time !== t.time || !!d.rem !== t.rem) t.alerted = false
         if (d.day !== t.day) delete t.anchor
+        if (d.repeat !== t.repeat) t.round = 0
         Object.assign(t, d, {
           title: d.title.trim(),
           tag: d.tag.trim(),
@@ -529,7 +588,12 @@ export function Planner({ storage, timer, logo, open, toggle, confirmChange, sou
           db.rows.push(t)
         }
         if (task) {
-          if (page === 5) picked = t.id
+          if (page === 5 && !timer.running && !timer.progress) {
+            picked = t.id
+            timer.reset(0)
+            timer.set(t.minutes, 0)
+            refresh(true)
+          }
           day = t.day
           filter = '当天'
           query = tag = ''
@@ -538,12 +602,21 @@ export function Planner({ storage, timer, logo, open, toggle, confirmChange, sou
         lastMinute = ''
       },
     )
+    const repeat = form.elements.repeat
+    if (repeat) {
+      const tip = document.createElement('small')
+      tip.textContent = '逐次间隔 1、2、4、7、15、30 天'
+      repeat.after(tip)
+      repeat.onchange = () => (tip.hidden = repeat.value !== '间隔复习')
+      repeat.onchange()
+    }
   }
   function settings() {
     const score = live().reduce((n, t) => n + Number(!!t.done) + t.logs.length, 0) + db.focus.length
     modal(
       '偏好与备份',
-      `<div class="pbrand">${logo}番茄成长值　${score}</div><label>主题<select name="skin">${['番茄奶油', '青柠薄荷', '蓝莓牛乳'].map((x, i) => `<option value="${i}" ${db.skin === i ? 'selected' : ''}>${x}</option>`).join('')}</select></label><p>数据只保存在本机。跨端迁移时，请先复制下方全部文本并妥善保存。在另一台设备粘贴并勾选恢复，将替换该设备的计划和专注记录。</p><textarea name="backup" rows="5">${esc(blocked ? storage.getItem(key) : JSON.stringify(db))}</textarea>${btn('select', '全选备份文本')}<label class="rem"><input type="checkbox" name="restore"> 用以上备份替换本机计划</label>`,
+      about +
+        `<div class="pbrand">${logo}番茄成长值　${score}</div><label>主题<select name="skin">${['番茄奶油', '青柠薄荷', '蓝莓牛乳'].map((x, i) => `<option value="${i}" ${db.skin === i ? 'selected' : ''}>${x}</option>`).join('')}</select></label><p>数据只保存在本机。跨端迁移时，请先复制下方全部文本并妥善保存。在另一台设备粘贴并勾选恢复，将替换该设备的计划和专注记录。</p><textarea name="backup" rows="5">${esc(blocked ? storage.getItem(key) : JSON.stringify(db))}</textarea>${btn('select', '全选备份文本')}<label class="rem"><input type="checkbox" name="restore"> 用以上备份替换本机计划</label>`,
       (d) => {
         if (d.restore) {
           try {
@@ -645,7 +718,16 @@ export function Planner({ storage, timer, logo, open, toggle, confirmChange, sou
             .join('') +
           '</select>',
         (d) => {
+          if (timer.running || timer.progress) {
+            message('请先结束当前计时')
+            return false
+          }
           picked = +d.task
+          if (picked) {
+            timer.reset(0)
+            timer.set(by(picked).minutes, 0)
+            refresh(true)
+          }
         },
         '选择',
       )
@@ -658,19 +740,21 @@ export function Planner({ storage, timer, logo, open, toggle, confirmChange, sou
     }
     if (a === 'duration') {
       if (sub[5]) return
+      const mode = timer.s.mode
       modal(
-        '番茄时长',
-        '<label>分钟<input type="number" name="minutes" min="1" max="120" required value="' +
-          timer.s.dur[0] +
+        phases[mode] + '时长',
+        '<label>' +
+          phases[mode] +
+          '（分钟）<input type="number" name="minutes" min="1" max="120" required value="' +
+          timer.s.dur[mode] +
           '"></label>',
         (d) => {
-          if (timer.running || timer.progress) {
+          if (timer.running || timer.progress || timer.s.mode !== mode) {
             message('请先结束当前计时')
             return false
           }
           picked = 0
-          timer.reset(0)
-          timer.set(+d.minutes, 0)
+          timer.set(+d.minutes, mode)
           refresh(true)
         },
       )
@@ -696,7 +780,8 @@ export function Planner({ storage, timer, logo, open, toggle, confirmChange, sou
         render()
         return
       }
-      if (picked && !timer.running && !timer.progress && by(picked)) return act('play', picked)
+      if (picked && !timer.s.mode && !timer.running && !timer.progress && by(picked))
+        return act('play', picked, 'current')
       toggle()
       render()
       return
@@ -705,6 +790,20 @@ export function Planner({ storage, timer, logo, open, toggle, confirmChange, sou
     if (a === 'clock') {
       close()
       open(null)
+      return
+    }
+    if (a === 'record') {
+      const record = db.focus[+id]
+      const choices = db.rows.filter((t) => t.kind === 'task' && (!t.trash || t.id === record.id))
+      modal(
+        '编辑专注记录',
+        `<label>关联任务<select name="task"><option value="0">自由专注</option>${choices.map((t) => `<option value="${t.id}" ${record.id === t.id ? 'selected' : ''}>${esc(t.title)} · ${t.day}</option>`).join('')}</select></label><label>日期<input name="day" type="date" required value="${record.day}"></label><label>时长（分钟）<input name="min" type="number" min="1" max="120" value="${record.minutes}" required></label><small>仅修订计划统计，首页计时器保留实际完成量。</small>`,
+        (d) => {
+          record.day = d.day
+          record.minutes = +d.min
+          record.id = +d.task
+        },
+      )
       return
     }
     if (a === 'settings') {
@@ -768,7 +867,7 @@ export function Planner({ storage, timer, logo, open, toggle, confirmChange, sou
       open(null)
       confirmChange(() => {
         timer.reset(0)
-        timer.set(t.minutes, 0)
+        timer.set(arg === 'current' ? timer.s.dur[0] : t.minutes, 0)
         timer.s.task = t.id
         toggle()
         sync()
@@ -891,11 +990,7 @@ export function Planner({ storage, timer, logo, open, toggle, confirmChange, sou
   function updateClock() {
     const dial = find('#dial')
     if (dial) {
-      const v = sub[5]
-        ? format(elapsed + (since ? Date.now() - since : 0))
-        : format(
-            !timer.running && !timer.progress && by(picked) ? by(picked).minutes * 60000 : timer.remaining,
-          )
+      const v = sub[5] ? format(elapsed + (since ? Date.now() - since : 0)) : format(timer.remaining)
       if (dial.textContent !== v) dial.textContent = v
     }
     const el = find('#ptimer')
@@ -913,6 +1008,7 @@ export function Planner({ storage, timer, logo, open, toggle, confirmChange, sou
       day = iso(now)
       if (!panel.hidden) render()
     }
+    if (lastMinute.slice(0, 10) !== stamp.slice(0, 10)) sync()
     lastMinute = stamp
     const due = tasks().filter(
       (t) => !t.done && t.time && t.rem && !t.alerted && t.day === iso(now) && t.day + 'T' + t.time <= stamp,
@@ -934,6 +1030,10 @@ export function Planner({ storage, timer, logo, open, toggle, confirmChange, sou
   }
   sync()
   return {
+    show,
+    canFold: () => !panel.hidden && !sheet && page === 5 && !sub[5] && !picked,
+    today,
+    activeTitle: () => active()?.title || '',
     tick,
     back,
     unbind,

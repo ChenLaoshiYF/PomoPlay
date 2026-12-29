@@ -174,10 +174,14 @@ export class Landscape {
       id: 'dawn',
       toys: true,
       weather: true,
-      blur: 0,
+      blur: 2.6,
       dim: 0.04,
       rotate: 0,
       ...prefs.landscape,
+    }
+    if (!prefs.depthVersion) {
+      if (this.options.blur === 0) this.options.blur = 2.6
+      prefs.depthVersion = 1
     }
     const layer = (this.layer = document.createElement('div'))
     layer.id = 'backgroundView'

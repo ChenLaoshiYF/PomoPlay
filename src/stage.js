@@ -1,3 +1,4 @@
+import { drawCrease } from './crease.js'
 import { T, dispose } from './graphics.js'
 import { LightRig } from './lighting.js'
 import { Software } from './software.js'
@@ -67,6 +68,10 @@ export class Stage {
     this.dpr = scale
     const s = this.span || 2.72
     this.u = Math.min(w, h) / s
+    if(this.fold && this.renderer) {
+ const cos=Math.cos((180-this.fold.angle)*Math.PI/360)
+ this.u=Math.min(w*.32,h*.374*cos)
+ }
     this.halfW = w / this.u / 2
     this.halfH = h / this.u / 2
     this.cam.left = -this.halfW
@@ -215,7 +220,8 @@ export class Stage {
       c.restore()
     } else if (this.renderer) {
       this.rig.update()
-      this.renderer.render(this.scene, this.cam)
+      if(this.fold) drawCrease(this)
+      else this.renderer.render(this.scene, this.cam)
     } else this.software.draw(this.scene, this.w, this.h, this.u)
     this.frames++
   }

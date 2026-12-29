@@ -53,6 +53,11 @@ with sync_playwright() as s:
                 click('add')
                 fill('title','测试 <html> & '+str(j))
                 submit()
+    click('mode:0')
+    click('record:0')
+    fill('min','32')
+    submit()
+    assert db()['focus'][0]['minutes']==32
     click('settings')
     p.check('[name=restore]')
     submit()

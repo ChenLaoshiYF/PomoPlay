@@ -9,7 +9,14 @@ const pack = await build({
   target: ['chrome80', 'safari14'],
   write: false,
   legalComments: 'none',
-  loader: { '.css': 'text', '.wasm': 'binary', '.webp': 'dataurl', '.mp3': 'dataurl', '.txt': 'text' },
+  loader: {
+    '.woff2': 'dataurl',
+    '.css': 'text',
+    '.wasm': 'binary',
+    '.webp': 'dataurl',
+    '.mp3': 'dataurl',
+    '.txt': 'text',
+  },
 })
 const thumbs = fs.existsSync('assets/thumbs.json') ? read('assets/thumbs.json') : '{}'
 const recipes = fs.existsSync('assets/recipes.json') ? read('assets/recipes.json') : '{}'

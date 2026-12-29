@@ -679,6 +679,12 @@ class Bench {
     this.wake(3.37)
   }
   tick(dt) {
+    if (this.quarter) {
+      const a = Math.min(this.quarter, this.e.prefs.gentle ? Math.PI / 2 : dt * 5.25)
+      this.spin.rotation.z += a
+      this.quarter -= a
+      this.e.draw(0.1)
+    }
     this.t += dt
     if (this.foamPending && this.t >= this.foamPending) {
       this.foamPending = 0

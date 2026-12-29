@@ -48,7 +48,7 @@ export class Ground {
       vertexShader: vertex,
       fragmentShader: fragment,
     })
-    const o = new T.Mesh(new T.PlaneGeometry(8, 4.5 * slope), mat)
+    const o = this.mesh = new T.Mesh(new T.PlaneGeometry(8, 4.5 * slope), mat)
     o.renderOrder = -20
     o.position.set(0, y, -3)
     e.root.add(o)

@@ -24,6 +24,16 @@ extern Bool class_addMethod(Obj,SEL,void*,const char*);
 #define invoke(o,s) ((void(*)(Obj,SEL))(void*)objc_msgSend)((o),sel(s))
 static Obj str(const char *s){return call(cls("NSString"),"stringWithUTF8String:",(Obj)s);}
 typedef void (^FileResponse)(Obj urls);
+static Obj openWebsite(Obj self,SEL cmd,Obj view,Obj config,Obj action,Obj features){
+ Obj url=send(send(action,"request"),"URL");
+ Obj text=send(url,"absoluteString");
+ const char *addresses[]={"https://chenlaoshiyf.github.io/PomoPlay/","https://github.com/ChenLaoshiYF/PomoPlay/releases/latest"};
+ for(int i=0;i<2;i++)if(((Bool(*)(Obj,SEL,Obj))(void*)objc_msgSend)(text,sel("isEqualToString:"),str(addresses[i]))){
+   ((Bool(*)(Obj,SEL,Obj))(void*)objc_msgSend)(send(cls("NSWorkspace"),"sharedWorkspace"),sel("openURL:"),url);
+   break;
+ }
+ return 0;
+}
 static void openPhoto(Obj self,SEL cmd,Obj web,Obj parameters,Obj frame,FileResponse reply){
  Obj panel=send(cls("NSOpenPanel"),"openPanel");
  boolean(panel,"setCanChooseFiles:",1);
@@ -53,6 +63,7 @@ int main(void){
  Obj kind=objc_allocateClassPair(cls("NSObject"),"PomoPlayDelegate",0);
  class_addMethod(kind,sel("applicationShouldTerminateAfterLastWindowClosed:"),(void*)onClose,"c@:@");
  class_addMethod(kind,sel("webView:runOpenPanelWithParameters:initiatedByFrame:completionHandler:"),(void*)openPhoto,"v@:@@@@?");
+ class_addMethod(kind,sel("webView:createWebViewWithConfiguration:forNavigationAction:windowFeatures:"),(void*)openWebsite,"@@:@@@@");
  objc_registerClassPair(kind);
  Obj delegate=send(kind,"new");put(app,"setDelegate:",delegate);
  Obj bar=send(cls("NSMenu"),"new");

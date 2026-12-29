@@ -1,5 +1,9 @@
 package cn.yifan.pomoplay;
 import android.app.Activity;
+import android.hardware.Sensor;
+import android.hardware.SensorManager;
+import android.hardware.SensorEvent;
+import android.hardware.SensorEventListener;
 import android.graphics.Color;
 import android.content.Intent;
 import android.net.Uri;
@@ -32,7 +36,27 @@ public final class MainActivity extends Activity {
   finishPhoto(null);
  }
  private static final String PAGE="https://pomoplay.invalid/index.html";
+ private SensorManager manager;
+ private Sensor hinge;
+ private volatile float degrees=-1;
+ private final SensorEventListener listener=new SensorEventListener(){
+  public void onAccuracyChanged(Sensor sensor,int accuracy){}
+  public void onSensorChanged(SensorEvent event){
+   float v=event.values[0];
+   if(!resumed||web==null||!(v>=0&&v<=180)||Math.abs(v-degrees)<0.75f)return;
+   degrees=v;
+   web.evaluateJavascript("window.PomoHinge && window.PomoHinge("+v+")",null);
+  }
+ };
  private final class Touch {
+  @JavascriptInterface public float hinge(){return degrees;}
+  @JavascriptInterface public void website(final boolean updates){
+   runOnUiThread(new Runnable(){public void run(){
+    if(!resumed||web==null||!PAGE.equals(web.getUrl()))return;
+    Uri uri=Uri.parse(updates?"https://github.com/ChenLaoshiYF/PomoPlay/releases/latest":"https://chenlaoshiyf.github.io/PomoPlay/");
+    try{startActivity(new Intent(Intent.ACTION_VIEW,uri));}catch(RuntimeException ignored){}
+   }});
+  }
   @JavascriptInterface public void pulse(int power){ feel(0,power); }
   @JavascriptInterface public void feel(final int kind,final int power){
    if(kind<0||kind>5||power<1||power>3||!resumed)return;
@@ -75,6 +99,11 @@ public final class MainActivity extends Activity {
     }catch(RuntimeException ignored){}
    }});
   }
+  @JavascriptInterface public void awake(final boolean enabled){
+   runOnUiThread(new Runnable(){public void run(){
+    if(web!=null)web.setKeepScreenOn(enabled);
+   }});
+  }
   @JavascriptInterface public void screen(final boolean enabled){
    runOnUiThread(new Runnable(){public void run(){immersive(enabled);}});
   }
@@ -87,6 +116,10 @@ public final class MainActivity extends Activity {
  @Override public void onCreate(Bundle state){
   super.onCreate(state);
   int bg=Color.rgb(250,249,245);getWindow().setStatusBarColor(bg);getWindow().setNavigationBarColor(bg);immersive(false);
+  if(Build.VERSION.SDK_INT>=30){
+   manager=getSystemService(SensorManager.class);
+   if(manager!=null)hinge=manager.getDefaultSensor(Sensor.TYPE_HINGE_ANGLE);
+  }
   web=new WebView(this);web.setBackgroundColor(bg);setContentView(web);
   WebSettings settings=web.getSettings();
   settings.setJavaScriptEnabled(true);settings.setDomStorageEnabled(true);
@@ -129,7 +162,7 @@ public final class MainActivity extends Activity {
    public void onReceiveValue(String handled){if(!"true".equals(handled))moveTaskToBack(true);}
   });
  }
- @Override protected void onResume(){super.onResume();resumed=true;if(web!=null)web.onResume();}
- @Override protected void onPause(){resumed=false;if(web!=null)web.onPause();super.onPause();}
+ @Override protected void onResume(){super.onResume();resumed=true;if(web!=null)web.onResume();if(hinge!=null)manager.registerListener(listener,hinge,SensorManager.SENSOR_DELAY_UI);}
+ @Override protected void onPause(){resumed=false;if(hinge!=null)manager.unregisterListener(listener);if(web!=null)web.onPause();super.onPause();}
  @Override protected void onDestroy(){finishPhoto(null);if(web!=null){web.removeJavascriptInterface("SoftideTouch");web.destroy();web=null;}super.onDestroy();}
 }

@@ -1,12 +1,14 @@
 # 番茄小憩 · PomoPlay
 
-0.5.0 本地预览版在首页顶部加入「计划」。点活页标题添加任务，点任务旁的三角形开始专注。手机底栏可切换月历、专注和个人记录。参见[使用说明和功能对照](docs/计划模块对照.md)。下方公开下载仍为 0.4.0。
+开发人员　小陈同学和小余同学　·　[官方网站](https://chenlaoshiyf.github.io/PomoPlay/)　·　[0.6.0 使用说明](docs/0.6.0.md)
+
+点首页「今日计划」进入四象限，点任务旁的三角形开始专注。半折手机可试试折叠桌钟，普通屏幕可以手动模拟。半折至约 90°，拖动番茄调视点，轻触隐藏或恢复按键。
 
 ![计划、月历和专注](docs/images/planning.png)
 
 打开番茄钟，选一处风景，在雨声里捏一只麻薯小猫，或把咸鸭蛋的脆壳一片片剥开。做完一段专注，再去玩具箱挑一个小游戏。全程可以离线，无账号、广告或内购。
 
-[下载 0.4.0](https://github.com/ChenLaoshiYF/PomoPlay/releases/tag/v0.4.0) · [看 32 秒有声演示](https://github.com/ChenLaoshiYF/PomoPlay/releases/download/v0.4.0/PomoPlay-Preview.mp4) · [验收记录](docs/验收记录.md) · [调研与设计](docs/调研与设计.md)
+[下载 0.6.0](https://github.com/ChenLaoshiYF/PomoPlay/releases/tag/v0.6.0) · [看 32 秒有声演示](https://github.com/ChenLaoshiYF/PomoPlay/releases/download/v0.4.0/PomoPlay-Preview.mp4) · [验收记录](docs/验收记录.md) · [调研与设计](docs/调研与设计.md)
 
 ![番茄钟和玩具箱](docs/images/home.jpg)
 
@@ -14,12 +16,12 @@
 
 | 平台 | 下载 | 使用说明 |
 | --- | --- | --- |
-| Windows x64 | [便携 EXE](https://github.com/ChenLaoshiYF/PomoPlay/releases/download/v0.4.0/PomoPlay.exe) | 双击启动，依赖 WebView2 Runtime。无发行者签名。 |
-| 浏览器 | [离线 HTML](https://github.com/ChenLaoshiYF/PomoPlay/releases/download/v0.4.0/PomoPlay.html) | 下载后用近期版本的 Edge 或 Chrome 打开，无需服务器。 |
-| Android | [测试版 APK](https://github.com/ChenLaoshiYF/PomoPlay/releases/download/v0.4.0/PomoPlay-Android.apk) | Android 8.0 起，需要较新的系统 WebView。使用测试签名，已在 Android 14 模拟器安装和操作。 |
-| macOS | [双架构 ZIP](https://github.com/ChenLaoshiYF/PomoPlay/releases/download/v0.4.0/PomoPlay-macOS.zip) | 面向 macOS 12 及以上版本，含 Intel 与 Apple Silicon 两种架构和独立网页。未经 Mac 实机验证、Developer ID 签名和公证。系统拦截时可打开包里的网页。 |
-| HarmonyOS | [Stage 工程](https://github.com/ChenLaoshiYF/PomoPlay/releases/download/v0.4.0/PomoPlay-HarmonyOS-Stage.zip) | 用 DevEco Studio 配置设备签名并构建。商用鸿蒙手机未实测。 |
-| OpenHarmony | [未签名 HAP](https://github.com/ChenLaoshiYF/PomoPlay/releases/download/v0.4.0/PomoPlay-OpenHarmony-unsigned.hap) | 供开发测试，需要匹配的系统和本地签名。已用临时签名在独立虚拟机运行。 |
+| Windows x64 | [便携 EXE](https://github.com/ChenLaoshiYF/PomoPlay/releases/download/v0.6.0/PomoPlay.exe) | 双击启动，依赖 WebView2 Runtime。无发行者签名。 |
+| 浏览器 | [离线 HTML](https://github.com/ChenLaoshiYF/PomoPlay/releases/download/v0.6.0/PomoPlay.html) | 下载后用近期版本的 Edge 或 Chrome 打开，无需服务器。 |
+| Android | [测试版 APK](https://github.com/ChenLaoshiYF/PomoPlay/releases/download/v0.6.0/PomoPlay-Android.apk) | Android 8.0 起，需要较新的系统 WebView。使用测试签名，已在 Android 14 模拟器安装和操作。 |
+| macOS | [双架构 ZIP](https://github.com/ChenLaoshiYF/PomoPlay/releases/download/v0.6.0/PomoPlay-macOS.zip) | 面向 macOS 12 及以上版本，含 Intel 与 Apple Silicon 两种架构和独立网页。未经 Mac 实机验证、Developer ID 签名和公证。系统拦截时可打开包里的网页。 |
+| HarmonyOS | [Stage 工程](https://github.com/ChenLaoshiYF/PomoPlay/releases/download/v0.6.0/PomoPlay-HarmonyOS-Stage.zip) | 用 DevEco Studio 配置设备签名并构建。商用鸿蒙手机未实测。 |
+| OpenHarmony | [未签名 HAP](https://github.com/ChenLaoshiYF/PomoPlay/releases/download/v0.6.0/PomoPlay-OpenHarmony-unsigned.hap) | 供开发测试，需要匹配的系统和本地签名。本版本未经真机测试。 |
 
 ## 0.4.0 的手感变化
 

@@ -36,6 +36,9 @@ import { mountLenses } from './lens.js'
 import { toys } from './catalog.js'
 import notices from '../THIRD_PARTY_NOTICES.txt'
 import { logo } from './logo.js'
+import { drops } from './drops.js'
+import { glyph } from './controls.js'
+import { Desk, about } from './desk.js'
 import { Planner } from './planner.js'
 const $ = (id) => document.getElementById(id),
   all = (s) => Array.from(document.querySelectorAll(s))
@@ -54,6 +57,7 @@ const storage = (() => {
   }
 })()
 const prefs = {
+  autoFold: true,
   volume: 0.62,
   effects: 1,
   vibrate: true,
@@ -114,11 +118,13 @@ function refresh(reset = false) {
   if (!reset) return
   $('modes').style.setProperty('--phase', s.mode)
   all('#modes button').forEach((b, i) => {
+    b.title = phases[i] + ' · ' + s.dur[i] + ' 分钟'
+    b.setAttribute('aria-label', b.title)
     b.classList.toggle('on', s.mode === i)
     b.setAttribute('aria-pressed', s.mode === i)
   })
   $('play').innerHTML =
-    icon(timer.running ? Pause : Play) +
+    glyph(timer.running ? 'pause' : 'play') +
     (timer.running ? '暂停' : timer.progress > 0.00001 ? '继续' : '开始' + phases[s.mode])
   $('miniPlay').innerHTML = icon(timer.running ? Pause : Play)
   $('miniPlay').title = timer.running ? '暂停计时' : '开始计时'
@@ -247,7 +253,10 @@ function settings() {
     '></label>'
   dialog(
     '偏好设置',
-    range('level', '音量', 0, 100) +
+    about +
+      '<button id="deskSettings" class="quiet">打开折叠桌钟 ↗</button><button id="fullSettings" class="quiet">切换全屏 ↗</button>' +
+      check('autoFold', '半折时自动进入桌钟') +
+      range('level', '音量', 0, 100) +
       check('alarm', '计时结束响铃') +
       check('vibrate', '触觉反馈') +
       check('gentle', '减缓动态效果') +
@@ -256,8 +265,17 @@ function settings() {
       range('speed', '恢复速度', 60, 150) +
       '<p>轻点番茄钟的时间可以改分钟数。键盘空格控制计时，R 重玩，F 进入沉浸，Esc 返回。手机振动取决于系统和硬件。</p><p>当前渲染方式为' +
       (stage.renderer ? 'WebGL 3D' : '软件渲染，画质简化') +
-      '。偏好和进度仅保存在本机。应用关闭或被系统挂起时，返回后会校正计时，期间可能听不到提示音。</p><details><summary>番茄小憩 0.5.0 · 第三方许可</summary><pre id="credits"></pre></details><button class="primary" id="done">完成</button>',
+      '。偏好和进度仅保存在本机。应用关闭或被系统挂起时，返回后会校正计时，期间可能听不到提示音。</p><details><summary>番茄小憩 0.6.0 · 第三方许可</summary><pre id="credits"></pre></details><button class="primary" id="done">完成</button>',
   )
+  $('fullSettings').onclick = () => {
+    close()
+    $('fullscreen').click()
+  }
+  $('deskSettings').onclick = () => {
+    close()
+    open(null)
+    desk.enter()
+  }
   $('credits').textContent = notices
   $('level').value = prefs.volume * 100
   $('quality').value = prefs.quality
@@ -267,7 +285,7 @@ function settings() {
     save()
   }
   $('level').onchange = () => sound.play('pop', 0, 0.64)
-  for (const k of ['alarm', 'vibrate', 'gentle', 'quality', 'softness', 'speed'])
+  for (const k of ['autoFold', 'alarm', 'vibrate', 'gentle', 'quality', 'softness', 'speed'])
     $(k).onchange = (e) => {
       const i = e.target
       prefs[k] = i.type === 'checkbox' ? i.checked : +i.value / (k === 'quality' ? 1 : 100)
@@ -352,12 +370,23 @@ function filter() {
       expandCategories(false)
       filter()
       cards(true)
-      const a = $('filter').querySelector('.on')
-      $('filter').scrollLeft = a.offsetLeft - $('filter').offsetWidth / 2 + a.offsetWidth / 2
     }
     $('filter').appendChild(b)
   }
+  balanceCategories()
 }
+function balanceCategories() {
+  const rail = $('filter')
+  if (!rail.clientWidth) return
+  const expanded = $('categoryBar').classList.contains('expanded')
+  const buttons = Array.from(rail.children)
+  const limit = Math.max(3, Math.floor((rail.clientWidth - 20) / 62))
+  const selected = buttons.findIndex((b) => b.classList.contains('on'))
+  buttons.forEach((el, i) => {
+    el.hidden = !expanded && i >= limit - (selected >= limit ? 1 : 0) && i !== selected
+  })
+}
+new ResizeObserver(balanceCategories).observe($('filter'))
 function shelf(v) {
   if (!v) lastShelf = $('catalog').scrollTop
   app.classList.toggle('shelf', v)
@@ -388,6 +417,7 @@ function open(t, recipeId, opts, bodyData) {
   const main = document.querySelector('main')
   if (!chosen && t) homeScroll = main.scrollTop
   if (app.classList.contains('shelf')) shelf(false)
+  $('turnSoft').hidden = true
   chosen = t
   focus(false)
   scene.classList.toggle('night', !!t?.dark)
@@ -453,6 +483,7 @@ function startToy() {
     if (idx === i) $('variants').scrollLeft = b.offsetLeft - $('variants').offsetLeft - 20
   })
   stage.start(chosen.make, idx)
+  $('turnSoft').hidden = !stage.toy.rotate
   world?.land.refresh()
 }
 function random() {
@@ -481,6 +512,7 @@ function query(v) {
 function goBack() {
   if (planner.back()) return true
   if (!$('mask').hidden) close()
+  else if (desk.exit()) return true
   else if (world?.back()) return true
   else if (bench.back()) return true
   else if (app.classList.contains('shelf')) shelf(false)
@@ -520,6 +552,7 @@ const bench = Workshop({
 })
 world = Environment({ prefs, stage, scene, app, sound, timer, save, toast, bench, toggle, focus, shelf })
 const updateLenses = mountLenses(scene, stage, prefs)
+drops(prefs)
 document.addEventListener('pointerdown', () => sound.wake(), { capture: true, passive: true })
 document.addEventListener(
   'touchend',
@@ -549,6 +582,8 @@ $('dismiss').onclick = () => {
 $('toClock').onclick = () => open(null)
 ctrl('restart', RotateCcw, () => resetClock(timer.s.mode))
 ctrl('skip', SkipForward, () => resetClock(timer.next))
+$('skip').innerHTML = glyph('skip')
+$('restart').innerHTML = glyph('reset')
 ctrl('back', ChevronLeft, () => open(null))
 ctrl('reset', RotateCcw, () => {
   startToy()
@@ -573,6 +608,7 @@ ctrl('allCats', ChevronDown, () => expandCategories(!$('categoryBar').classList.
 function expandCategories(on) {
   $('categoryBar').classList.toggle('expanded', on)
   $('allCats').setAttribute('aria-expanded', String(on))
+  balanceCategories()
   $('allCats').title = on ? '收起分类' : '展开分类'
   $('allCats').setAttribute('aria-label', $('allCats').title)
 }
@@ -641,6 +677,13 @@ document.addEventListener('keydown', (e) => {
     }
     return
   }
+  if (desk.shown) {
+    if (e.code === 'Space' && !e.target.closest('button,input')) {
+      e.preventDefault()
+      toggle()
+    }
+    return
+  }
   if (world.opened && document.getElementById('environment').contains(e.target)) return
   if (e.target.matches('input,select') || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return
   if (e.code === 'Space' && !(e.target.matches('button') && e.target.matches(':focus-visible'))) {
@@ -653,6 +696,20 @@ document.addEventListener('keydown', (e) => {
   if (e.code === 'KeyN') bench.is() ? bench.random() : random()
 })
 const planner = Planner({ storage, timer, logo, open, toggle, confirmChange, sound, prefs, refresh })
+const desk = Desk({
+  app,
+  stage,
+  timer,
+  viewport,
+  prefs,
+  save,
+  toggle,
+  open,
+  planner,
+  resetClock,
+  edit,
+  close,
+})
 const tex = surface(120),
   randomSeed = seeded()
 for (let i = 0; i < 10800; i++) {
@@ -668,6 +725,7 @@ function tick() {
   const day = timer.s.day
   timer.tick()
   planner.tick()
+  desk.tick()
   world.tick()
   refresh(day !== timer.s.day)
 }
