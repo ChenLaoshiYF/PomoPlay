@@ -20,127 +20,7 @@ body,
   --t: var(--jamwash);
   --paper: var(--paperhome);
 }
-#mainNav #planTab,
-#planner .pnav .here {
-  color: var(--jam);
-}
-#planner .pnav .blackplus,
-#planner .pnav .blackplus:before,
-#planner .pstart .begin {
-  background: var(--jam);
-  border-color: var(--jam);
-}
-#planner .pnav {
-  background: var(--paperhome);
-}
-#planner .quad {
-  border: 1.6px solid #62453398;
-  border-radius: 16px;
-  background: linear-gradient(160deg, var(--wash), #fffefa 55px);
-  box-shadow: 0 5px 14px #57351b0a;
-}
-#planner .bind {
-  left: 12px;
-  top: -10px;
-}
-#planner .bind svg {
-  width: 45px;
-  height: 17px;
-}
-#planner .book,
-#planner .pweek,
-#planner .ptop {
-  background: transparent;
-}
-#planner .ribbon .flag {
-  border-color: #dccabc;
-  background: #fffaf3;
-  border-radius: 0 12px 12px 0;
-}
-#planner .quad .checked .prtext {
-  color: #726860;
-}
-#planner .quad .go {
-  background: var(--wash);
-  width: 24px;
-  min-height: 26px;
-}
-#planner .quad .blank {
-  color: #74665a;
-}
-#planner .pstart .dial {
-  border-color: #efc69c;
-  color: #603622;
-  background: radial-gradient(#fffdf5, #ffead4);
-}
-#planner .pstart .liveDial {
-  border: 0;
-  position: relative;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-end;
-  padding: 0 0 10px;
-  font: 750 28px system-ui;
-  border-radius: 30px;
-  width: 100%;
-  height: clamp(180px, 31vh, 320px);
-  flex: none;
-  margin: 0;
-}
-#planner #viewport {
-  inset: 4px 0 50px;
-}
-#planner .liveDial button {
-  font-size: 30px;
-  font-variant-numeric: tabular-nums;
-  padding: 0 14px;
-}
-#planner .presets button {
-  border-color: #dccabc;
-}
-#todayLane {
-  display: flex;
-  flex: none;
-  align-items: center;
-  justify-content: flex-start;
-  padding: 5px 12px 6px 5px;
-  background: linear-gradient(125deg, var(--jamwash), #fffdf9);
-  border: 1px solid #63391014;
-  margin-bottom: 13px;
-  border-radius: 19px;
-  gap: 9px;
-  min-height: 65px;
-  color: #41352f;
-}
-#todayLane svg:first-child {
-  width: 30%;
-  height: 49px;
-}
-#todayLane span {
-  flex: 1;
-  min-width: 0;
-  text-align: left;
-}
-#todayLane strong,
-#todayLane small {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-#todayLane strong {
-  font-size: 15px;
-  color: var(--jam);
-}
-#todayLane small {
-  font-size: 13px;
-  margin-top: 3px;
-}
-.playing #todayLane,
-.focus #turnSoft,
-.shelf #todayLane {
+.focus #turnSoft {
   display: none;
 }
 .pInfo {
@@ -186,11 +66,6 @@ body,
   padding: 0 12px;
   font-size: 13px;
 }
-@media (max-height: 560px) {
-  #todayLane {
-    display: none;
-  }
-}
 @media (max-width: 680px) {
   #deskEntry {
     right: 10px;
@@ -211,11 +86,6 @@ body,
 #turnSoft.glass {
   width: auto;
   min-width: 66px;
-}
-#planner .record {
-  white-space: normal;
-  overflow-wrap: anywhere;
-  background: #ffffffa0;
 }
 /* Balanced control rails. Independent side widths never shift the centre. */
 #bar {
@@ -300,251 +170,11 @@ body,
 }
 #timerActions button:active,
 #app #play:active,
-#planner .pnav button:active {
+#planner .hot:active {
   transform: scale(0.94) translateY(1px);
 }
 #fullSettings {
   display: none;
-}
-#planner .pnav .blackplus:before {
-  display: none;
-}
-#planner .pside .pnav .blackplus {
-  display: grid;
-  place-items: center;
-  align-content: center;
-  justify-content: center;
-  padding: 0;
-}
-#planner .pside .pnav .blackplus {
-  width: 48px;
-  height: 48px;
-  min-height: 48px;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  color: white;
-  background: linear-gradient(155deg, #fc7550, #e3432c 68%);
-  box-shadow:
-    inset 0 1px 2px #ffdfb6,
-    inset 0 -2px 2px #95281640,
-    0 4px 10px #bc38182e;
-}
-#planner .pnav .blackplus svg {
-  width: 28px;
-  height: 28px;
-  display: block;
-}
-#planner .pnav .here svg {
-  fill: #ffd8c15c;
-  stroke-width: 2.05;
-}
-#planner .pnav button.here {
-  color: var(--jam);
-}
-#planner .pside .pnav button {
-  justify-content: center;
-  align-items: center;
-  line-height: 1.3;
-  gap: 4px;
-}
-#planner .pnav button svg {
-  width: 23px;
-  height: 23px;
-}
-#planner .padd svg {
-  width: 26px;
-  height: 26px;
-}
-#planner .pstart .focushead {
-  display: grid;
-  grid-template-columns: 1fr 1.3fr 1.3fr 0.5fr 0.5fr;
-  gap: 0;
-}
-#planner .focushead button {
-  padding-inline: 0;
-}
-#planner .pside .pconfig {
-  margin-top: 4px;
-}
-#planner .quad .pr {
-  padding: 5px 0;
-}
-#planner .quad .box {
-  position: relative;
-}
-#planner .quad .box:after {
-  content: '';
-  position: absolute;
-  inset: -9px;
-}
-#planner .quad .go {
-  position: relative;
-  border-radius: 50%;
-}
-#planner .quad .go:after {
-  content: '';
-  position: absolute;
-  inset: -7px;
-}
-#planner .quad .go svg {
-  fill: currentColor;
-  stroke: none;
-}
-#planner .quad .qtitle {
-  min-height: 34px;
-}
-#planner .pstart .presets button {
-  min-height: 36px;
-}
-@media (max-width: 760px) {
-  #planner .pside .pnav {
-    display: grid;
-    grid-template-columns: 1fr 1fr 54px 1fr 1fr;
-    justify-items: center;
-    align-items: center;
-    padding: 8px 4px;
-    background: #fffdf9ef;
-    backdrop-filter: blur(20px);
-  }
-  #planner .pside .pnav button:not(.blackplus) {
-    width: 100%;
-    min-height: 49px;
-  }
-  #planner .pside {
-    box-shadow: 0 -4px 20px #58380c08;
-  }
-}
-@media (max-width: 860px) {
-  #bar .tools {
-    gap: 0;
-  }
-  #bar .tools button {
-    width: 40px;
-    min-width: 40px;
-  }
-  #bar #mainNav button {
-    padding: 0 9px;
-  }
-}
-@media (max-width: 680px) {
-  #bar #mainNav {
-    padding: 3px;
-    gap: 0;
-  }
-  #bar #mainNav :is(#planTab, #workTab) {
-    min-width: 60px;
-    min-height: 35px;
-    background: transparent;
-    color: #58463a;
-    font-size: 13px;
-    padding: 0 9px;
-    gap: 0;
-  }
-  #bar #mainNav #planTab {
-    color: var(--jam);
-  }
-  #bar #mainNav #workTab:after {
-    display: none;
-  }
-  #bar .tools button {
-    min-width: 36px;
-    width: 36px;
-  }
-  #bar #home b {
-    font-size: 17px;
-  }
-}
-@media (max-width: 485px) {
-  #bar #fullscreen {
-    display: none;
-  }
-  #fullSettings {
-    display: inline-flex;
-    color: var(--jam);
-    font-weight: 650;
-    padding: 0 10px;
-  }
-  #bar #mainNav #workTab {
-    font-size: 0;
-  }
-  #bar #mainNav #workTab:after {
-    display: inline;
-    content: '捏泥';
-    font-size: 13px;
-  }
-  #bar #mainNav :is(#planTab, #workTab) {
-    min-width: 49px;
-    padding: 0 7px;
-  }
-  #bar #home {
-    gap: 5px;
-  }
-  #bar #home svg {
-    width: 32px;
-    height: 32px;
-  }
-  #bar #home b {
-    font-size: 16px;
-  }
-  #bar .tools button {
-    min-width: 35px;
-    width: 35px;
-  }
-  #bar .tools button svg {
-    width: 19px;
-    height: 19px;
-  }
-  #bar .tools button:last-child {
-    margin-right: 0;
-  }
-}
-@media (max-width: 375px) {
-  #bar #home b {
-    display: inline;
-    font-size: 0;
-  }
-  #bar #home b:after {
-    content: '小憩';
-    font-size: 16px;
-  }
-  #bar .tools button {
-    min-width: 32px;
-    width: 32px;
-  }
-  #bar #mainNav :is(#planTab, #workTab) {
-    min-width: 43px;
-    padding: 0 6px;
-  }
-}
-@media (max-width: 340px) {
-  #bar #home {
-    gap: 2px;
-  }
-  #bar #mainNav :is(#planTab, #workTab) {
-    min-width: 39px;
-  }
-}
-@media (max-height: 545px) and (orientation: landscape) {
-  #app #deskEntry {
-    top: 8px;
-    right: 8px;
-  }
-  #bar .brand small {
-    display: none;
-  }
-}
-@media (hover: hover) {
-  #app #play:hover,
-  #planner .pnav .blackplus:hover,
-  #timerActions .circle:hover {
-    filter: brightness(1.05);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  #planner button,
-  #app button {
-    transition: none !important;
-  }
 }
 #bar .brand small {
   color: #b33929;
@@ -562,26 +192,6 @@ body,
 #allCats {
   background: #eeeae1;
   border-radius: 50%;
-}
-#planner .pside {
-  scrollbar-width: thin;
-}
-@media (max-width: 760px) {
-  #planner .pside {
-    border: 0;
-  }
-}
-@media (min-width: 761px) {
-  #planner .padd {
-    display: grid;
-    place-items: center;
-    padding: 0;
-  }
-}
-@media (max-width: 375px) {
-  #bar #mainNav #workTab:after {
-    font-size: 12px;
-  }
 }
 #scene #modes.hasDrops {
   touch-action: pan-y;
@@ -618,8 +228,8 @@ body,
 #scene .stillLens .droplet b {
   display: none;
 }
-:is(#timerActions, .fkeys, #mainNav, .pnav, .pstart) button,
-#planner :is(.go, .padd) {
+:is(#timerActions, .fkeys, #mainNav, .sheetTop, .foot) button,
+:is(#planner, #peek, .psheet) :is(.go, .hot, .roundBtn, .skinTile) {
   transition:
     translate 0.4s cubic-bezier(0.15, 1.6, 0.26, 1),
     scale 0.36s cubic-bezier(0.22, 1.5, 0.29, 1),
@@ -634,7 +244,7 @@ button.magnetic {
 button.magnetic:active {
   scale: 1.08 0.94;
 }
-#planner .pnav button.magnetic:active {
+#planner .hot.magnetic:active {
   scale: 1.08 0.92;
 }
 @media (prefers-reduced-motion: reduce) {
@@ -664,210 +274,11 @@ button.magnetic:active {
 #play,
 #shelfTop h2,
 #name,
-#planner .pbrand,
-#planner .pnav button,
 #planner .qtitle,
-#planner .pside button,
-#todayLane strong,
-#planner .begin,
+#planner .hot,
 #foldKeys button,
 #panelTitle {
   font-family: TomatoPen, 'Microsoft YaHei UI', system-ui;
   font-synthesis: none;
   -webkit-text-stroke: 0.22px currentColor;
-}
-#foldDesk {
-  position: fixed;
-  inset: 0;
-  z-index: 22;
-  isolation: isolate;
-  overflow: hidden;
-  background: #000;
-  color: #fffaf4;
-}
-#foldFace,
-#foldPad,
-#foldModel {
-  position: absolute;
-  left: 0;
-  right: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-}
-#foldFace {
-  top: env(safe-area-inset-top);
-  bottom: calc(100% - var(--split) + var(--reach));
-  justify-content: center;
-  padding-top: 38px;
-}
-#foldTime {
-  font-size: clamp(36px, min(9vh, 18vw), 104px);
-  line-height: 1.03;
-  font-weight: 600;
-  color: #fff9eb;
-}
-#foldTask {
-  color: #d9bfb1;
-  max-width: 87%;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  overflow: hidden;
-  font-size: 14px;
-  margin-top: 5px;
-}
-#foldBack,
-#foldAngle {
-  position: absolute;
-  top: 6px;
-  z-index: 2;
-  font-size: 13px;
-  color: #dccbc2;
-  padding: 0 14px;
-  min-height: 40px;
-  gap: 3px;
-}
-#foldBack {
-  left: 5px;
-}
-#foldAngle {
-  right: 8px;
-  background: #191818;
-  border: 1px solid #ffffff1a;
-}
-#foldModel {
-  top: calc(var(--split) - var(--reach));
-  height: calc(2 * var(--reach));
-  width: min(100%, 800px);
-  margin: auto;
-}
-#foldDesk #viewport {
-  inset: 0;
-}
-#foldPad {
-  top: calc(var(--split) + var(--reach));
-  bottom: env(safe-area-inset-bottom);
-  justify-content: safe center;
-  overflow: auto;
-}
-#foldKeys {
-  width: min(90%, 455px);
-  display: grid;
-  gap: clamp(8px, 1.8vh, 22px);
-  padding: 3px 0;
-}
-.fkeys,
-.foldLinks,
-#calibrate label,
-#calibrate > div {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-}
-.fkeys button {
-  background: linear-gradient(150deg, #36312e, #161415);
-  width: clamp(46px, 7vh, 64px);
-  height: clamp(46px, 7vh, 64px);
-  box-shadow:
-    inset 0 1px 1px #fff3,
-    inset 0 -2px 4px #0007;
-  color: #f7e8dc;
-}
-.fkeys #foldToggle {
-  width: 49%;
-  color: #fff;
-  font-size: 19px;
-  background: linear-gradient(170deg, #ff754b, #d83424);
-  box-shadow:
-    inset 0 2px 2px #fff5,
-    inset 0 -3px 5px #90201366;
-}
-.foldLinks button {
-  font-size: 15px;
-  flex: 1;
-  color: #dbcac2;
-  white-space: nowrap;
-  padding: 0;
-}
-#calibrate {
-  position: absolute;
-  right: max(12px, calc(50% - 200px));
-  top: calc(env(safe-area-inset-top) + 53px);
-  z-index: 4;
-  width: min(400px, calc(100% - 24px));
-  max-height: calc(100% - 86px);
-  overflow: auto;
-  background: #211f20f5;
-  border: 1px solid #fff2;
-  border-radius: 24px;
-  box-shadow: 0 18px 50px #0009;
-  padding: 14px 22px;
-  font-size: 14px;
-  color: #fff6ef;
-}
-#calibrate > div,
-#calibrate label {
-  justify-content: space-between;
-}
-#calibrate p {
-  line-height: 1.6;
-  color: #dacbc5;
-  margin: 5px 0 12px;
-}
-#calibrate input {
-  width: 66%;
-  height: 42px;
-  accent-color: #fe6c50;
-  padding: 0;
-}
-#calibrate button {
-  color: #ff997c;
-}
-@media (max-height: 670px) {
-  #foldFace {
-    padding-top: 31px;
-  }
-  #foldTime {
-    font-size: clamp(30px, 7vh, 46px);
-  }
-  #foldTask {
-    margin-top: 0;
-    font-size: 12px;
-  }
-  #foldKeys {
-    gap: 1px;
-  }
-  #foldBack,
-  #foldAngle {
-    min-height: 32px;
-    top: 2px;
-  }
-}
-@media (max-height: 530px) {
-  #foldDesk #foldTask,
-  .foldLinks {
-    display: none;
-  }
-  #foldFace {
-    padding-top: 0;
-  }
-  #foldDesk #foldTime {
-    font-size: 30px;
-  }
-  #foldBack,
-  #foldAngle {
-    font-size: 11px;
-    padding: 0 6px;
-  }
-}
-
-#foldDesk.quietFold :is(#foldPad, #foldBack, #foldAngle, #foldTask) {
-  visibility: hidden;
-}
-#foldModel {
-  touch-action: none;
-}
-#foldModel #viewport {
-  cursor: move;
 }

@@ -1271,6 +1271,14 @@ input {
     max-width: 26%;
   }
 }
+#panel .row,
+#panel button,
+#panel h2,
+#panel p {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
 #credits {
   font-size: 11px;
   white-space: pre-wrap;

@@ -9,14 +9,32 @@ using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 [assembly:AssemblyTitle("番茄小憩 · PomoPlay")]
 [assembly:AssemblyProduct("PomoPlay")]
-[assembly:AssemblyFileVersion("0.6.0.0")]
-[assembly:AssemblyVersion("0.6.0.0")]
+[assembly:AssemblyFileVersion("0.7.0.0")]
+[assembly:AssemblyVersion("0.7.0.0")]
 class Program {
  static string app = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"PomoPlay");
  [DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr value);
  static byte[] Bytes(string id) {
   using(Stream s=Assembly.GetExecutingAssembly().GetManifestResourceStream(id))
   using(MemoryStream b=new MemoryStream()){s.CopyTo(b);return b.ToArray();}
+ }
+ static bool SaveExport(Form owner,string request){
+  if(request==null||!request.StartsWith("pomo-save:",StringComparison.Ordinal)||request.Length>12000256)return false;
+  int i=request.IndexOf('\n');
+  if(i<11||i>66)return false;
+  string name=request.Substring(10,i-10),text=request.Substring(i+1);
+  if(!System.Text.RegularExpressions.Regex.IsMatch(name,@"\APomoPlay-[0-9]{4}-[0-9]{2}-[0-9]{2}(?:\.(?:json|ics)|-[0-9]{4}-[0-9]{2}-[0-9]{2}\.csv|-(?:day|week|month|year)\.png)\z"))return false;
+  string ext=Path.GetExtension(name);
+  using(var picker=new SaveFileDialog()){
+   picker.Title="保存到本机";
+   picker.FileName=name;picker.DefaultExt=ext.Substring(1);
+   picker.Filter=ext.Substring(1).ToUpperInvariant()+" (*"+ext+")|*"+ext;
+   picker.OverwritePrompt=true;picker.AddExtension=true;picker.RestoreDirectory=true;
+   if(picker.ShowDialog(owner)!=DialogResult.OK || !String.Equals(ext,Path.GetExtension(picker.FileName),StringComparison.OrdinalIgnoreCase))return false;
+   if(ext==".png")File.WriteAllBytes(picker.FileName,Convert.FromBase64String(text));
+   else File.WriteAllText(picker.FileName,text,new System.Text.UTF8Encoding(false));
+   return true;
+  }
  }
  [STAThread] static void Main(string[] args) {
   try{SetProcessDpiAwarenessContext((IntPtr)(-4));}catch{}
@@ -55,6 +73,32 @@ class Program {
     core.Settings.AreDefaultContextMenusEnabled=false;core.Settings.IsZoomControlEnabled=false;
     core.Settings.AreDevToolsEnabled=test;core.Settings.IsStatusBarEnabled=false;
     const string page="https://pomoplay.invalid/index.html";
+    await core.AddScriptToExecuteOnDocumentCreatedAsync("window.PomoWindows=true");
+    // A new click is required on each entry to the fold desk. The host never
+    // silently accepts a camera request or adds it to the profile allowlist.
+    core.PermissionRequested+=(sender,a)=>{
+     try{a.SavesInProfile=false;}catch(NotImplementedException){}
+     Uri u;
+     if(test||!Uri.TryCreate(a.Uri,UriKind.Absolute,out u)||u.Scheme!="https"||u.Host!="pomoplay.invalid"||
+        a.PermissionKind!=CoreWebView2PermissionKind.Camera||core.Source!=page){
+       a.State=CoreWebView2PermissionState.Deny;
+     }
+    };
+    bool choosing=false;
+    core.WebMessageReceived+=(sender,a)=>{
+     if(test||a.Source!=page||choosing||f.IsDisposed)return;
+     string message;
+     try{message=a.TryGetWebMessageAsString();}catch(ArgumentException){return;}
+     if(message==null||!message.StartsWith("pomo-save:",StringComparison.Ordinal))return;
+     choosing=true;
+     f.BeginInvoke(new Action(async delegate{
+       bool ok=false;
+       try{ok=SaveExport(f,message);}catch(Exception ex){MessageBox.Show(f,"未能保存，"+ex.Message,"番茄小憩");}
+       finally{choosing=false;}
+       if(!f.IsDisposed&&!browser.IsDisposed && core.Source==page)
+         await core.ExecuteScriptAsync(ok?"window.PomoSaved?.(true)":"window.PomoSaved?.(false)");
+     }));
+    };
     core.SetVirtualHostNameToFolderMapping("pomoplay.invalid",assets,CoreWebView2HostResourceAccessKind.Deny);
     core.NavigationStarting+=(sender,a)=>{if(a.Uri!=page && !(test&&a.Uri==page+"#lab"))a.Cancel=true;};
     core.NewWindowRequested+=(sender,a)=>{
@@ -80,10 +124,14 @@ class Program {
        if(await core.ExecuteScriptAsync("!!window.lab && lab.world.mix.active.size===2 && !!lab.sound.foley.cache[3] && !!lab.sound.foley.cache[4]")=="true")break;
       }
       var probe=await core.ExecuteScriptAsync(@"(()=>{const L=window.lab;if(!L)return 'missing';const t=L.timer;
-      t.reset(0);t.toggle();L.open(L.toys[0]);L.bench.open('duck');L.stage.render(0.02);const ok={layers:L.world.mix.active.size,foley:!!L.sound.foley.cache[4],sky:L.world.land.current.id,clay:L.stage.toy.batch.n,shell:L.stage.toy.shell.cells.length,toys:L.toys.length,webgl:!!L.stage.renderer,clock:t.running,stage:L.stage.frames,width:L.stage.w,tag:document.getElementById('name').textContent};t.reset(0);L.world.mix.stop();return ok})()");
+      t.reset(0);t.toggle();
+      L.planner.navigate(1,2);const grid=!!document.querySelector('.dayTrack');
+      L.planner.action('skins');const skins=document.querySelectorAll('.skinTile').length;L.planner.action('cancel');
+      L.planner.action('figures');const displays=document.querySelectorAll('.figureItem').length;L.planner.action('cancel');
+      L.open(null);L.desk.enter(false);const fold=!!L.desk.stage?.renderer;L.desk.exit();L.open(L.toys[0]);L.bench.open('duck');L.stage.render(0.02);const ok={grid,skins,displays,fold,host:!!window.PomoWindows,layers:L.world.mix.active.size,foley:!!L.sound.foley.cache[4],sky:L.world.land.current.id,clay:L.stage.toy.batch.n,shell:L.stage.toy.shell.cells.length,toys:L.toys.length,webgl:!!L.stage.renderer,clock:t.running,stage:L.stage.frames,width:L.stage.w,tag:document.getElementById('name').textContent};t.reset(0);L.world.mix.stop();return ok})()");
       File.WriteAllText(Path.Combine(folder,"self-test.json"),probe);
       using(var stream=File.Create(Path.Combine(folder,"self-test.png")))await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,stream);
-      Environment.ExitCode=probe.Contains("webgl\":true")&&probe.Contains("layers\":2")&&probe.Contains("foley\":true")?0:2;
+      Environment.ExitCode=probe.Contains("webgl\":true")&&probe.Contains("layers\":2")&&probe.Contains("foley\":true")&&probe.Contains("skins\":18")&&probe.Contains("grid\":true")&&probe.Contains("displays\":5")&&probe.Contains("fold\":true")&&probe.Contains("host\":true")?0:2;
      }catch(Exception ex){File.WriteAllText(Path.Combine(folder,"failure.txt"),ex.ToString());Environment.ExitCode=3;}
      f.Close();
     };

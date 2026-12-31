@@ -478,35 +478,72 @@ export function soft(kind) {
     // lattice again. This keeps ray hits, pressure and gravity in the same frame.
     let turning = 0,
       direction = 1,
-      turns = 0
-    function rotate(dir) {
-      if (turning || e.hands.size || wax) return
+      turns = 0,
+      waiting = 0
+    function startTurn(dir) {
       direction = dir
       turning = e.prefs.gentle ? 0.001 : 0.36
+      taps.length = 0
+      idle = false
+      settle = 0
       e.draw(0.65)
+    }
+    function rotate(dir) {
+      if (e.hands.size || wax) return
+      const step = dir === -1 ? -1 : 1
+      // A burst of clicks names a final face. Full turns need not form an
+      // arbitrarily long animation queue. Opposing pending clicks cancel.
+      if (turning) waiting = (waiting + step) % 4
+      else startTurn(step)
+    }
+    function orient(next) {
+      const delta = (next - turns + 4) % 4
+      if (!delta) return
+      for (const { binding } of parts) {
+        const xyz = binding.points
+        for (let k = 0; k < xyz.length; k += 3) {
+          const x = xyz[k],
+            z = xyz[k + 2]
+          xyz[k] = delta === 2 ? -x : delta === 1 ? z : -z
+          xyz[k + 2] = delta === 2 ? -z : delta === 1 ? -x : x
+        }
+        l.bind(xyz, binding)
+      }
+      turns = next
     }
     function turnStep(dt) {
       turning = Math.max(0, turning - dt)
       const t = 1 - turning / 0.36
       root.rotation.y = direction * Math.PI * 0.5 * t * t * (3 - 2 * t)
       if (!turning) {
-        for (const { g, binding } of parts) {
-          const xyz = binding.points
-          for (let k = 0; k < xyz.length; k += 3) {
-            const x = xyz[k]
-            xyz[k] = direction * xyz[k + 2]
-            xyz[k + 2] = -direction * x
-          }
-          l.bind(xyz, binding)
-        }
+        orient((turns + direction + 4) % 4)
+        l.quarterTurn(direction)
         root.rotation.y = 0
-        turns = (turns + direction + 4) % 4
-        for (const v of [l.d, l.v, l.hist]) v.fill(0)
-        taps.length = l.dents.length = 0
         idle = false
         settle = 0
+        if (waiting) {
+          const next = Math.sign(waiting)
+          waiting -= next
+          startTurn(next)
+        }
       }
       floor?.refresh()
+    }
+    function adopt(other) {
+      if (wax || !other?.rotate || other.lattice?.mat !== l.mat) return
+      orient(other.turns)
+      l.copyMotion(other.lattice)
+      // In-progress turns resume on the new surface, with no gesture IDs,
+      // meshes or WebGL resources shared between rendering contexts.
+      const motion = other.rotationState
+      turning = motion.left
+      waiting = motion.waiting
+      direction = motion.direction
+      root.rotation.y = motion.angle
+      taps.length = 0
+      idle = false
+      settle = 0
+      e.draw(0.65)
     }
     function press(p) {
       if (turning) return
@@ -550,6 +587,10 @@ export function soft(kind) {
     return {
       span: kind === 'paw' || kind === 'pudding' || kind === 'toast' ? 2.72 : 2.64,
       rotate: wax ? null : rotate,
+      adopt: wax ? null : adopt,
+      get rotationState() {
+        return { left: turning, direction, waiting, angle: root.rotation.y }
+      },
       get turns() {
         return turns
       },
@@ -583,7 +624,8 @@ export function soft(kind) {
       tick(dt) {
         if (turning) {
           turnStep(dt)
-          if (turning) return
+          // Let the material recoil in its own frame during a spin.
+          idle = false
         }
         const touches = taps.slice()
         for (let j = taps.length - 1; j >= 0; j--) {
@@ -648,7 +690,7 @@ export function soft(kind) {
         }
         if (base) base.scale.x = 1 + clamp(l.energy) * 0.19
         floor?.refresh()
-        if (!idle) e.draw(0.075)
+        if (turning || !idle) e.draw(0.075)
       },
       lattice: l,
       wax,

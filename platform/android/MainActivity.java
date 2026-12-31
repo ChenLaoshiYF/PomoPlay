@@ -16,24 +16,75 @@ public final class MainActivity extends Activity {
  private WebView web;
  private long lastPulse;
  private volatile boolean resumed;
- private static final int PICK_PHOTO=204;
- private ValueCallback<Uri[]> waitingForPhoto;
- private void finishPhoto(Uri uri){
-  ValueCallback<Uri[]> deliver=waitingForPhoto;
-  waitingForPhoto=null;
-  if(deliver!=null)deliver.onReceiveValue(uri==null?null:new Uri[]{uri});
+ private final LocalFiles files=new LocalFiles(this);
+ private final VideoAccess video=new VideoAccess(this);
+ private FoldInfo fold;
+ private static final int ALERT_ACCESS=404;
+ private volatile String shortcut="null";
+ // A WebView selection toolbar can outlive its dialog after a picker or
+ // notification takes focus. Keep normal copy/paste when editing in place.
+ private ActionMode selection;
+ @Override public void onActionModeStarted(ActionMode mode){
+   super.onActionModeStarted(mode);
+   if(mode.getType()==ActionMode.TYPE_FLOATING)selection=mode;
  }
- @Override protected void onActivityResult(int request,int result,Intent intent){
-  super.onActivityResult(request,result,intent);
-  if(request!=PICK_PHOTO||waitingForPhoto==null)return;
-  Uri uri=result==RESULT_OK&&intent!=null?intent.getData():null;
-  if(uri!=null&&"content".equals(uri.getScheme())){
+ @Override public void onActionModeFinished(ActionMode mode){
+   if(mode==selection)selection=null;
+   super.onActionModeFinished(mode);
+ }
+ private void clearSelection(){
+   ActionMode active=selection;selection=null;
+   if(active!=null)active.finish();
+ }
+ private void readShortcut(Intent i){
+   if(i==null)return;
+   int screen=i.getIntExtra("screen",-1),task=i.getIntExtra("task",0);
+   if(screen<0||screen>6||task<0||!("cn.yifan.pomoplay.OPEN."+screen+"."+task).equals(i.getAction()))return;
+   clearSelection();
+   shortcut="["+screen+","+task+"]";
+   if(web!=null)web.evaluateJavascript("window.PomoShortcut && window.PomoShortcut()",null);
+   i.removeExtra("screen");i.removeExtra("task");
+ }
+ @Override protected void onNewIntent(Intent next){
+   super.onNewIntent(next);setIntent(next);readShortcut(next);
+ }
+ private void updateAccess(){
+   if(web!=null)web.evaluateJavascript("window.PomoAccess && window.PomoAccess()",null);
+ }
+ private void alerts(boolean exact){
+   if(!activePage())return;
    try{
-    String mime=getContentResolver().getType(uri);
-    if(mime!=null&&mime.matches("image/(jpeg|png|webp|avif)")){finishPhoto(uri);return;}
-   }catch(RuntimeException ignored){}
-  }
-  finishPhoto(null);
+     if(exact){
+       if(Build.VERSION.SDK_INT>=31&&!Reminders.precise(this))
+        startActivity(new Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,Uri.parse("package:"+getPackageName())));
+       return;
+     }
+     if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED
+        &&(!Reminders.prefs(this).getBoolean("asked",false)||shouldShowRequestPermissionRationale(android.Manifest.permission.POST_NOTIFICATIONS))){
+        Reminders.prefs(this).edit().putBoolean("asked",true).apply();
+        requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},ALERT_ACCESS);
+     }else if(!Reminders.allowed(this)){
+        startActivity(new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+          .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE,getPackageName()));
+     }else updateAccess();
+   }catch(RuntimeException notSupported){updateAccess();}
+ }
+ boolean activePage(){return resumed&&web!=null&&(PAGE.equals(web.getUrl())||(PAGE+"#lab").equals(web.getUrl()));}
+ void reportCamera(int token,boolean ok){
+   if(web==null)return;
+   // Wait for the permission activity's transition and WebView visibility.
+   web.postDelayed(()->{
+     if(web!=null)web.evaluateJavascript("window.PomoCamera && window.PomoCamera("+token+","+(ok&&activePage())+")",null);
+   },ok?300:0);
+ }
+ void saved(boolean ok){if(web!=null)web.evaluateJavascript("window.PomoSaved && window.PomoSaved("+ok+")",null);}
+ @Override protected void onActivityResult(int code,int result,Intent data){
+  super.onActivityResult(code,result,data);files.result(code,result,data);
+ }
+ @Override public void onRequestPermissionsResult(int code,String[] permissions,int[] status){
+   super.onRequestPermissionsResult(code,permissions,status);
+   if(code==VideoAccess.REQUEST)video.result(status);
+   if(code==ALERT_ACCESS)updateAccess();
  }
  private static final String PAGE="https://pomoplay.invalid/index.html";
  private SensorManager manager;
@@ -43,12 +94,27 @@ public final class MainActivity extends Activity {
   public void onAccuracyChanged(Sensor sensor,int accuracy){}
   public void onSensorChanged(SensorEvent event){
    float v=event.values[0];
-   if(!resumed||web==null||!(v>=0&&v<=180)||Math.abs(v-degrees)<0.75f)return;
+   if(!resumed||web==null||!(v>=0&&v<=180)||Math.abs(v-degrees)<0.25f)return;
    degrees=v;
    web.evaluateJavascript("window.PomoHinge && window.PomoHinge("+v+")",null);
   }
  };
  private final class Touch {
+  @JavascriptInterface public void camera(int token){
+    runOnUiThread(()->{if(token<=0)video.deny();else video.begin(token);});
+  }
+  @JavascriptInterface public void widget(){
+    runOnUiThread(()->{if(activePage())Launcher.pinWidget(MainActivity.this);});
+  }
+  @JavascriptInterface public String shortcut(){String next=shortcut;shortcut="null";return next;}
+  @JavascriptInterface public boolean allowed(){return Reminders.allowed(MainActivity.this);}
+  @JavascriptInterface public boolean precise(){return Reminders.precise(MainActivity.this);}
+  @JavascriptInterface public void access(boolean exact){runOnUiThread(()->alerts(exact));}
+  @JavascriptInterface public void schedule(String data){
+   runOnUiThread(()->{if(web!=null)Reminders.sync(MainActivity.this,data);});
+  }
+  @JavascriptInterface public String layout(){return fold==null?"null":fold.current();}
+  @JavascriptInterface public void document(String name,String text){runOnUiThread(()->files.save(name,text));}
   @JavascriptInterface public float hinge(){return degrees;}
   @JavascriptInterface public void website(final boolean updates){
    runOnUiThread(new Runnable(){public void run(){
@@ -112,6 +178,11 @@ public final class MainActivity extends Activity {
   int flags=View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
   if(enabled)flags|=View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_FULLSCREEN;
   getWindow().getDecorView().setSystemUiVisibility(flags);
+  if(fold!=null&&web!=null){
+    web.post(()->fold.measure());
+    web.postDelayed(()->fold.measure(),350);
+    web.postDelayed(()->fold.measure(),950);
+  }
  }
  @Override public void onCreate(Bundle state){
   super.onCreate(state);
@@ -120,7 +191,7 @@ public final class MainActivity extends Activity {
    manager=getSystemService(SensorManager.class);
    if(manager!=null)hinge=manager.getDefaultSensor(Sensor.TYPE_HINGE_ANGLE);
   }
-  web=new WebView(this);web.setBackgroundColor(bg);setContentView(web);
+  web=new WebView(this);web.setBackgroundColor(bg);setContentView(web);fold=new FoldInfo(this,web);
   WebSettings settings=web.getSettings();
   settings.setJavaScriptEnabled(true);settings.setDomStorageEnabled(true);
   settings.setAllowFileAccess(false);settings.setAllowContentAccess(false);
@@ -129,17 +200,10 @@ public final class MainActivity extends Activity {
   web.addJavascriptInterface(new Touch(),"SoftideTouch");
   web.setWebChromeClient(new WebChromeClient(){
    @Override public boolean onShowFileChooser(WebView v,ValueCallback<Uri[]> cb,FileChooserParams params){
-    if(!PAGE.equals(v.getUrl())||params.getMode()!=FileChooserParams.MODE_OPEN)return false;
-    finishPhoto(null);
-    waitingForPhoto=cb;
-    Intent pick=new Intent(Intent.ACTION_OPEN_DOCUMENT);
-    pick.addCategory(Intent.CATEGORY_OPENABLE);
-    pick.setType("image/*");
-    pick.putExtra(Intent.EXTRA_LOCAL_ONLY,true);
-    pick.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"image/jpeg","image/png","image/webp","image/avif"});
-    try{startActivityForResult(pick,PICK_PHOTO);}catch(RuntimeException e){finishPhoto(null);}
-    return true;
+    return files.pick(cb,params);
    }
+   @Override public void onPermissionRequest(PermissionRequest req){video.receive(req);}
+   @Override public void onPermissionRequestCanceled(PermissionRequest req){video.cancelled(req);}
    @Override public boolean onConsoleMessage(ConsoleMessage m){
     if(m.messageLevel()==ConsoleMessage.MessageLevel.ERROR)
       android.util.Log.e("PomoPlay","page "+m.lineNumber()+" "+m.message().substring(0,Math.min(180,m.message().length())));
@@ -155,14 +219,39 @@ public final class MainActivity extends Activity {
     return new WebResourceResponse("text/plain","UTF-8",new ByteArrayInputStream(new byte[0]));
    }
   });
+  Launcher.install(this);
+  readShortcut(getIntent());
   web.loadUrl(PAGE);
  }
  @Override public void onBackPressed(){
+  if(selection!=null){clearSelection();return;}
   web.evaluateJavascript("window.PomoBack && window.PomoBack()",new ValueCallback<String>(){
    public void onReceiveValue(String handled){if(!"true".equals(handled))moveTaskToBack(true);}
   });
  }
- @Override protected void onResume(){super.onResume();resumed=true;if(web!=null)web.onResume();if(hinge!=null)manager.registerListener(listener,hinge,SensorManager.SENSOR_DELAY_UI);}
- @Override protected void onPause(){resumed=false;if(hinge!=null)manager.unregisterListener(listener);if(web!=null)web.onPause();super.onPause();}
- @Override protected void onDestroy(){finishPhoto(null);if(web!=null){web.removeJavascriptInterface("SoftideTouch");web.destroy();web=null;}super.onDestroy();}
+ @Override protected void onStart(){super.onStart();if(fold!=null)fold.start();}
+ @Override protected void onResume(){
+  super.onResume();resumed=true;Reminders.foreground=true;updateAccess();
+  if(web!=null)web.onResume();
+  video.resume();
+  if(hinge!=null)manager.registerListener(listener,hinge,SensorManager.SENSOR_DELAY_UI);
+ }
+ @Override protected void onPause(){
+  resumed=false;Reminders.foreground=false;
+  clearSelection();
+  if(hinge!=null)manager.unregisterListener(listener);
+  if(web!=null)web.onPause();
+  super.onPause();
+ }
+ @Override protected void onStop(){
+  if(fold!=null)fold.stop();
+  if(web!=null)web.evaluateJavascript("window.dispatchEvent(new Event('pomo-suspend'))",null);
+  video.deny();
+  super.onStop();
+ }
+ @Override protected void onDestroy(){
+  files.finish(null);video.deny();
+  if(web!=null){web.removeJavascriptInterface("SoftideTouch");web.destroy();web=null;}
+  super.onDestroy();
+ }
 }

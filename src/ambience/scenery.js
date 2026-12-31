@@ -1,4 +1,5 @@
 import { seeded, clamp } from '../common.js'
+import { festival } from './festivals.js'
 import { views } from './library.js'
 
 // Local photo slot. Never serialize a picture into settings or a shareable mix.
@@ -195,6 +196,8 @@ export class Landscape {
     this.watcher.observe(scene)
     this.watcher.observe(stage.host)
     this.inSight = true
+    this.reduced = matchMedia('(prefers-reduced-motion:reduce)')
+    this.reduced.addEventListener?.('change', () => this.refresh())
     if (typeof IntersectionObserver !== 'undefined') {
       this.visible = new IntersectionObserver((entries) => {
         this.inSight = entries[0].isIntersecting
@@ -205,9 +208,8 @@ export class Landscape {
     document.addEventListener('visibilitychange', () => this.animate())
   }
   get current() {
-    return (
-      (this.options.id === 'local' ? this.local : views.find((i) => i.id === this.options.id)) || views[0]
-    )
+    const id = this.preview || this.options.id
+    return (id === 'local' ? this.local : views.find((i) => i.id === id)) || views[0]
   }
   assign(f) {
     if (this.local?.src) URL.revokeObjectURL(this.local.src)
@@ -233,7 +235,7 @@ export class Landscape {
     this.stage.sceneImage = el.querySelector('img')
     this.stage.rig?.setWindow(this.stage.sceneImage, view)
     if (!old) return
-    if (!this.prefs.gentle && enabled && el.animate)
+    if (!this.prefs.gentle && !this.reduced.matches && enabled && el.animate)
       el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 460, easing: 'ease-out' })
     setTimeout(() => old.remove(), 480)
   }
@@ -259,8 +261,10 @@ export class Landscape {
       this.key = key
       this.swap(v, visible)
     }
-    this.animation =
-      hasPhoto && o.weather && !this.prefs.gentle && !this.stage.toy?.windowView ? v.weather : null
+    const allowed =
+      visible && o.weather && !this.prefs.gentle && !this.reduced.matches && !this.stage.toy?.windowView
+    this.motif = (allowed && this.stage.festival) || ''
+    this.animation = allowed && hasPhoto ? v.weather : null
     this.resize()
     this.stage.draw(0.34)
   }
@@ -322,7 +326,7 @@ export class Landscape {
     cancelAnimationFrame(this.frame)
     const on = !!(
       this.ctx &&
-      this.animation &&
+      (this.animation || this.motif) &&
       !this.layer.hidden &&
       !document.hidden &&
       this.inSight &&
@@ -332,7 +336,12 @@ export class Landscape {
     if (!on) return
     const draw = (now) => {
       if (!this.app.classList.contains('hideWeather')) {
-        weather(this.ctx, this.animation, this.canvas.width, this.canvas.height, now * 0.001)
+        const { width: w, height: h } = this.canvas
+        const mood = ['snow', 'sakura', 'lantern', 'fortune', 'pumpkin'].includes(this.motif)
+          ? null
+          : this.animation
+        weather(this.ctx, mood, w, h, now * 0.001)
+        festival(this.ctx, this.motif, w, h, now * 0.001)
       }
       this.next = setTimeout(
         () => {

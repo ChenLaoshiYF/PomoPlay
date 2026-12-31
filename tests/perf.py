@@ -3,7 +3,7 @@ def run(b):
  p=attach(b,1276,808,True)
  p.set_default_timeout(60000)
  print('renderer',p.evaluate("""()=>{const g=lab.stage.renderer.getContext(),d=g.getExtension("WEBGL_debug_renderer_info");return d?g.getParameter(d.UNMASKED_RENDERER_WEBGL):'n/a'}"""),flush=True)
- p.locator('#openDesk').click()
+ p.click('#toyTab');p.locator('#openDesk').click()
  p.evaluate("""()=>{const e=lab.stage,t=e.toy;
  window.rec=[];const old=t.tick.bind(t)
  t.tick=dt=>{

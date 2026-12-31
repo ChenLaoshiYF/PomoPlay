@@ -1,13 +1,35 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="cn.yifan.pomoplay" android:versionName="0.6.0" android:versionCode="6">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="cn.yifan.pomoplay" android:versionName="0.7.0" android:versionCode="7">
  <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34"/>
  <uses-permission android:name="android.permission.VIBRATE"/>
- <uses-feature android:name="android.hardware.sensor.hinge_angle" android:required="false"/>
+ <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+ <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+ <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
+ <uses-permission android:name="android.permission.CAMERA"/>
+ <uses-feature android:name="android.hardware.camera" android:required="false"/>
+ <uses-feature android:name="android.hardware.camera.front" android:required="false"/>
+ <uses-feature android:name="android.hardware.camera.autofocus" android:required="false"/>
+ <uses-feature android:name="android.hardware.sensor.hinge_angle"  android:required="false"/>
  <application android:icon="@drawable/icon" android:label="番茄小憩" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:usesCleartextTraffic="false" android:allowBackup="false" android:hardwareAccelerated="true">
- <activity android:name=".MainActivity" android:resizeableActivity="true" android:exported="true" android:configChanges="keyboardHidden|orientation|screenSize|smallestScreenSize|uiMode" android:windowSoftInputMode="adjustResize" android:launchMode="singleTop">
+ <uses-library android:name="androidx.window.extensions" android:required="false"/>
+ <uses-library android:name="androidx.window.sidecar" android:required="false"/>
+ <activity android:name=".MainActivity"  android:resizeableActivity="true" android:exported="true" android:configChanges="keyboardHidden|orientation|screenSize|smallestScreenSize|uiMode" android:windowSoftInputMode="adjustResize" android:launchMode="singleTop">
   <intent-filter>
    <action android:name="android.intent.action.MAIN"/>
    <category android:name="android.intent.category.LAUNCHER"/>
   </intent-filter>
  </activity>
+ <receiver android:name=".Reminders" android:exported="false">
+  <intent-filter>
+   <action android:name="android.intent.action.BOOT_COMPLETED"/>
+   <action android:name="android.intent.action.TIME_SET"/>
+   <action android:name="android.intent.action.TIMEZONE_CHANGED"/>
+   <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+   <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED"/>
+  </intent-filter>
+ </receiver>
+ <receiver android:name=".TodayWidget" android:label="番茄小憩 · 今天" android:exported="false">
+  <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+  <meta-data android:name="android.appwidget.provider" android:resource="@xml/today_widget"/>
+ </receiver>
  </application>
 </manifest>

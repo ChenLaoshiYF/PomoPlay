@@ -17,12 +17,12 @@ def check(browser, width, height):
         page.locator(mode).nth(i).evaluate("b => b.click()")
         page.wait_for_timeout(24)
         assert js("lab.timer.s.mode") == i
-    page.wait_for_timeout(350)
+    page.wait_for_function('''()=>{const el=document.querySelector('.droplet i');return el.style.transform.includes('translateX(100%)')}''',timeout=2500)
     delta = js("""() => {
         const c = document.querySelector('#modes'), b = c.querySelector('.on')
-        const paint = getComputedStyle(c, '::after')
-        const x = new DOMMatrix(paint.transform).m41 + parseFloat(paint.left)
-        return Math.abs(x - (b.getBoundingClientRect().left - c.getBoundingClientRect().left))
+        const indicator = c.querySelector('.droplet i').getBoundingClientRect()
+        const target = b.getBoundingClientRect()
+        return Math.max(Math.abs(indicator.left - target.left),Math.abs(indicator.right - target.right))
     }""")
     assert delta < 1.1, delta
     page.locator(mode).nth(2).focus()
@@ -59,7 +59,8 @@ def check(browser, width, height):
     page.click('#skyOpen')
     page.click('[data-view="camp"]')
     page.click('#skyDone')
-    page.click('#workTab')
+    page.click('#toyTab')
+    page.click('#openDesk')
     page.wait_for_selector('#quickOps.lens')
     page.locator('#miniPlay').tap()
     assert js("!lab.timer.running")

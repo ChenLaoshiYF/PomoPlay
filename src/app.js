@@ -1,3 +1,9 @@
+import { themeAt } from './skins.js'
+import { pin } from './enamel.js'
+import { device } from './device.js'
+import { hosted, installWeb } from './web-install.js'
+import { Workbook, workspaceKey, durationText } from './workbook.js'
+import { command, route, bind, dispatchControls, commands, execute, controlType } from './actions.js'
 import {
   createElement,
   Volume2,
@@ -32,6 +38,7 @@ import { Workshop } from './studio/panel.js'
 import { recipes } from './studio/formulas.js'
 import { studio, core, ready } from './studio/work.js'
 import { Clock } from './clock.js'
+import { Travel, display } from './travels/index.js'
 import { mountLenses } from './lens.js'
 import { toys } from './catalog.js'
 import notices from '../THIRD_PARTY_NOTICES.txt'
@@ -39,6 +46,7 @@ import { logo } from './logo.js'
 import { drops } from './drops.js'
 import { glyph } from './controls.js'
 import { Desk, about } from './desk.js'
+import { restContext } from './rituals.js'
 import { Planner } from './planner.js'
 const $ = (id) => document.getElementById(id),
   all = (s) => Array.from(document.querySelectorAll(s))
@@ -46,7 +54,7 @@ const icon = (o) => createElement(o).outerHTML
 function ctrl(id, o, action, label = '') {
   const b = $(id)
   b.innerHTML = icon(o) + label
-  b.onclick = action
+  bind(b, action)
   if (b.title) b.setAttribute('aria-label', b.title)
 }
 const storage = (() => {
@@ -78,7 +86,12 @@ function save() {
   } catch {}
 }
 const sound = new Sound(prefs)
-const timer = new Pomodoro(storage, completed)
+const book = new Workbook(storage)
+const timer = new Pomodoro(book, completed)
+dispatchControls((error) => {
+  console.error(error)
+  toast(error?.message || '操作未完成，请重试')
+})
 const scene = $('scene'),
   app = $('app'),
   viewport = $('viewport'),
@@ -116,21 +129,30 @@ function refresh(reset = false) {
     if (!chosen) stage.draw(0.15)
   }
   if (!reset) return
+  app.classList.toggle('forward', timer.forward)
   $('modes').style.setProperty('--phase', s.mode)
   all('#modes button').forEach((b, i) => {
-    b.title = phases[i] + ' · ' + s.dur[i] + ' 分钟'
+    b.textContent = timer.forward && i === 0 ? '正计时' : phases[i]
+    b.title = b.textContent + ' · ' + (i === 0 && s.custom ? s.custom : s.dur[i]) + ' 分钟'
     b.setAttribute('aria-label', b.title)
     b.classList.toggle('on', s.mode === i)
     b.setAttribute('aria-pressed', s.mode === i)
   })
-  $('play').innerHTML =
-    glyph(timer.running ? 'pause' : 'play') +
-    (timer.running ? '暂停' : timer.progress > 0.00001 ? '继续' : '开始' + phases[s.mode])
+  $('play').innerHTML = glyph(timer.running ? 'pause' : 'play') + timer.action
   $('miniPlay').innerHTML = icon(timer.running ? Pause : Play)
   $('miniPlay').title = timer.running ? '暂停计时' : '开始计时'
   $('miniPlay').setAttribute('aria-label', $('miniPlay').title)
-  $('stats').innerHTML = logo + '今日专注 <b>' + s.rounds + '</b> 次　·　<b>' + s.total + '</b> 分钟'
-  $('finish').hidden = !s.pending
+  $('stats').innerHTML = logo + '今日专注 <b>' + s.rounds + '</b> 次　·　<b>' + durationText(s.total) + '</b>'
+  $('skip').title = timer.forward ? '结束正计时并记录' : '跳到' + phases[timer.next]
+  $('skip').setAttribute('aria-label', $('skip').title)
+  $('finish').hidden = !s.pending || app.inert
+  $('finishToy').hidden = !s.mode
+  const queued = s.pending && !s.mode ? nextQueued() : null
+  $('finishNext').hidden = !queued
+  if (queued) {
+    $('finishNext').title = '开始队列下一项，' + queued.title
+    $('finishNext').setAttribute('aria-label', $('finishNext').title)
+  }
   if (s.pending) {
     $('finishText').textContent = phases[s.pending.mode] + '结束'
     $('proceed').textContent = '开始' + phases[s.mode]
@@ -138,6 +160,12 @@ function refresh(reset = false) {
 }
 function completed(event) {
   planner.complete(event)
+  if (event.kind === 'forward') {
+    refresh(true)
+    return
+  }
+  if (event.auto && timer.s.until > Date.now()) startPhase()
+  if (event.mode) endBreak()
   if (Date.now() - event.at < 90000 && prefs.alarm) {
     sound.wake()
     sound.play('metal', 0, 0.65, 0.84, true)
@@ -149,8 +177,12 @@ function completed(event) {
 }
 function toggle() {
   sound.wake()
+  const first = !timer.running && !timer.progress
+  const before = timer.s.mode
   timer.toggle()
+  if (first && timer.running && timer.s.mode === before) startPhase()
   refresh(true)
+  desk?.tick()
   sound.play('key', 0, 0.6)
   sound.buzz(1)
 }
@@ -163,65 +195,144 @@ function confirmChange(fn) {
     '重新计时？',
     '<p>当前这一段还没有完成。继续会清空本段进度，今日已完成的专注次数会保留。</p><button class="primary" id="accept">重新计时</button>',
   )
-  $('accept').onclick = () => {
+  bind($('accept'), () => {
     close()
     fn()
-  }
+  })
 }
-const resetClock = (mode) =>
+
+function startPhase(forceToy = false) {
+  const t = book.active,
+    p = book.db.settings,
+    rest = timer.s.mode > 0
+  const scene = rest ? p.breakScene : t?.scene,
+    audio = rest ? p.breakSound : t?.sound
+  if (rest) context.begin()
+  if (scene) world.scene(scene)
+  if (audio) world.preset(audio)
+  if (
+    rest &&
+    (forceToy || p.launch) &&
+    !desk.shown &&
+    !planner.modal &&
+    $('mask').hidden &&
+    !world.opened &&
+    !bench.is() &&
+    !document.hidden
+  ) {
+    const id = t?.toy || p.breakToy || 'cat'
+    if (id === 'random') random()
+    else open(toys.find((x) => x.id === id) || toys[0])
+  }
+  if (rest && chosen && chosen !== bench.entry && app.dataset.view === 'play') timer.noteToy(chosen.id)
+}
+function endBreak() {
+  const cfg = book.db.settings
+  context.finish(cfg.restoreSound !== false)
+  if (cfg.back && chosen && !bench.is() && !world.opened && !planner.modal && !desk.shown && $('mask').hidden)
+    open(null)
+}
+const resetClock = (mode, kind = 'pomodoro') =>
   confirmChange(() => {
-    planner.unbind()
-    timer.reset(mode)
+    if (timer.s.mode) endBreak()
+    if (!mode && book.active?.done) timer.detach()
+    timer.reset(mode, kind)
     refresh(true)
     stage.draw(0.6)
+    desk.tick()
   })
+function nextPhase() {
+  if (timer.forward) {
+    if (!timer.finishForward()) planner.notify('先计时一秒再记录')
+    else planner.notify('已记入专注历史')
+    refresh(true)
+    return
+  }
+  resetClock(timer.next)
+}
+function activate(t, minutes = 0, topic = '') {
+  if (t && timer.s.task === t.id && !timer.s.mode) {
+    if (!timer.running && !timer.progress) {
+      timer.bind(t.id, t.minutes, timer.s.kind)
+    }
+    toggle()
+    return
+  }
+  confirmChange(() => {
+    if (timer.s.mode) endBreak()
+    timer.bind(t?.id, t?.minutes || minutes, timer.forward && t ? 'forward' : 'pomodoro', false, topic)
+    if (!chosen || bench.is()) open(null)
+    else view('play')
+    toggle()
+  })
+}
 function dialog(title, html) {
   returnFocus = document.activeElement
   $('mask').hidden = false
+  $('finish').hidden = true
+  app.inert = true
+  $('foldDesk').inert = true
   $('panelTitle').textContent = title
   $('content').innerHTML = html
   $('close').focus()
 }
 function close() {
+  if ($('panel').contains(window.getSelection()?.anchorNode)) window.getSelection()?.removeAllRanges()
   $('mask').hidden = true
+  app.inert = desk.shown || planner.modal
+  $('foldDesk').inert = false
+  refresh(true)
   returnFocus?.focus?.({ preventScroll: true })
 }
 function edit() {
+  const s = timer.s
   dialog(
-    '番茄钟时长',
+    '计时设置',
     phases
       .map(
-        (t, i) =>
-          '<label class="row">' +
-          t +
-          '（分钟）<input inputmode="numeric" type="number" id="dur' +
-          i +
-          '" min="1" max="120" value="' +
-          timer.s.dur[i] +
-          '"></label>',
+        (label, i) =>
+          `<label class="row">${label}（分钟）<input inputmode="numeric" type="number" id="dur${i}" min="1" max="120" value="${s.dur[i]}"></label>`,
       )
       .join('') +
-      '<p>每完成 4 次专注，下一次休息自动切换成长休。调时范围为 1 到 120 分钟。待机时也可左右拖动番茄。</p><button class="primary" id="applyTime">保存时长</button>',
+      (s.task || s.custom
+        ? `<label class="row">${s.task ? '本任务' : '本轮'}专注（分钟）<input id="sessionLength" type="number" inputmode="numeric" min="1" max="120" value="${s.custom || s.dur[0]}"></label>`
+        : '') +
+      `<label class="row">长休间隔（轮）<input inputmode="numeric" type="number" id="roundCount" min="1" max="12" value="${s.every}"></label>
+  <label class="row">专注结束自动休息<input id="autoBreak" type="checkbox" ${s.breakAuto ? 'checked' : ''}></label>
+  <p>默认时长用于自由专注。任务有单独的时长。已完成 ${s.cycle} 轮，长休后重计。</p>
+  <button class="quiet" id="toForward">${timer.forward ? '切回番茄钟' : '使用正计时'}</button>
+  <button class="primary" id="applyTime">保存时长</button>`,
   )
-  $('applyTime').onclick = () => {
-    let ds = phases.map((_, i) => Number($('dur' + i).value))
-    const bad = ds.findIndex((d) => !Number.isInteger(d) || d < 1 || d > 120)
-    if (bad >= 0) {
-      $('dur' + bad).focus()
-      $('dur' + bad).select()
-      return
-    }
+  bind($('toForward'), () => {
     close()
-    const apply = () => {
-      ds.forEach((v, i) => {
-        if (timer.s.dur[i] !== v) timer.set(v, i)
-      })
+    resetClock(0, timer.forward ? 'pomodoro' : 'forward')
+  })
+  bind($('applyTime'), () => {
+    for (const input of $('content').querySelectorAll('input[type=number]'))
+      if (!input.value || !input.checkValidity()) {
+        input.focus()
+        input.select()
+        return
+      }
+    const dur = phases.map((_, i) => +$('dur' + i).value),
+      every = +$('roundCount').value,
+      auto = $('autoBreak').checked
+    const custom = $('sessionLength') ? +$('sessionLength').value : s.custom
+    const changesCurrent =
+      !timer.forward && timer.length !== (s.mode ? dur[s.mode] : custom || dur[0]) * 60000
+    close()
+    function apply() {
+      if (s.task && book.active) book.active.minutes = custom
+      if (s.task || s.custom) s.custom = custom
+      if (changesCurrent) timer.resetSegment(s.mode, s.kind)
+      timer.configure(dur, every, auto)
       refresh(true)
+      planner.render(true)
       stage.draw(0.75)
     }
-    if (ds[timer.s.mode] !== timer.s.dur[timer.s.mode]) confirmChange(apply)
+    if (changesCurrent) confirmChange(apply)
     else apply()
-  }
+  })
 }
 function updateSound() {
   world?.sync()
@@ -253,9 +364,18 @@ function settings() {
     '></label>'
   dialog(
     '偏好设置',
-    about +
+    '<button id="skinSettings">' +
+      pin(themeAt(book.db.skin)) +
+      '<span><strong>外观与皮肤</strong><small>' +
+      themeAt(book.db.skin).name +
+      ' · 18 套可选</small></span>›</button><button id="figureSettings" class="quiet">计时摆件　' +
+      display(book.db.settings.figure).name +
+      '　›</button>' +
+      about +
       '<button id="deskSettings" class="quiet">打开折叠桌钟 ↗</button><button id="fullSettings" class="quiet">切换全屏 ↗</button>' +
       check('autoFold', '半折时自动进入桌钟') +
+      native.settings +
+      web.settings +
       range('level', '音量', 0, 100) +
       check('alarm', '计时结束响铃') +
       check('vibrate', '触觉反馈') +
@@ -263,19 +383,28 @@ function settings() {
       '<label class="row">画面精度<select id="quality"><option value="0">自动</option><option value="1">省电</option><option value="2">高清</option></select></label>' +
       range('softness', '揉捏深度', 65, 135) +
       range('speed', '恢复速度', 60, 150) +
-      '<p>轻点番茄钟的时间可以改分钟数。键盘空格控制计时，R 重玩，F 进入沉浸，Esc 返回。手机振动取决于系统和硬件。</p><p>当前渲染方式为' +
+      '<p>轻点番茄钟的时间可以改分钟数。键盘空格控制计时，J 随手记，R 重玩，F 进入沉浸，Esc 返回。手机振动取决于系统和硬件。</p><p>当前渲染方式为' +
       (stage.renderer ? 'WebGL 3D' : '软件渲染，画质简化') +
-      '。偏好和进度仅保存在本机。应用关闭或被系统挂起时，返回后会校正计时，期间可能听不到提示音。</p><details><summary>番茄小憩 0.6.0 · 第三方许可</summary><pre id="credits"></pre></details><button class="primary" id="done">完成</button>',
+      '。偏好和进度仅保存在本机。应用关闭或被系统挂起时，返回后会校正计时，期间可能听不到提示音。</p><details><summary>番茄小憩 0.7.0 · 第三方许可</summary><pre id="credits"></pre></details><button class="primary" id="done">完成</button>',
   )
-  $('fullSettings').onclick = () => {
+  bind($('skinSettings'), () => {
+    close()
+    planner.action('skins')
+  })
+  bind($('figureSettings'), () => {
+    close()
+    planner.action('figures')
+  })
+  bind($('fullSettings'), () => {
     close()
     $('fullscreen').click()
-  }
-  $('deskSettings').onclick = () => {
+  })
+  bind($('deskSettings'), () => {
     close()
-    open(null)
     desk.enter()
-  }
+  })
+  native.attach()
+  web.attach()
   $('credits').textContent = notices
   $('level').value = prefs.volume * 100
   $('quality').value = prefs.quality
@@ -297,7 +426,7 @@ function settings() {
       }
       save()
     }
-  $('done').onclick = close
+  bind($('done'), close)
 }
 function syncLike() {
   const on = prefs.faves.includes(chosen?.id)
@@ -330,7 +459,7 @@ function cards(reset = false) {
       '</span><b>' +
       t.name +
       '</b>'
-    b.onclick = () => open(t)
+    bind(b, () => open(t))
     $('cards').appendChild(b)
   }
   $('amount').textContent = toys.length
@@ -365,12 +494,12 @@ function filter() {
     b.className = category === cat ? 'on' : ''
     b.setAttribute('aria-pressed', category === cat)
     b.innerHTML = (cat === '收藏' ? icon(Heart) : '') + cat
-    b.onclick = () => {
+    bind(b, () => {
       category = cat
       expandCategories(false)
       filter()
       cards(true)
-    }
+    })
     $('filter').appendChild(b)
   }
   balanceCategories()
@@ -411,7 +540,7 @@ function open(t, recipeId, opts, bodyData) {
   if (bench.is() && t !== bench.entry) bench.leave()
   if (prev && prev !== bench.entry && t && t !== prev) recent(prev.id)
   app.classList.remove('tempRack')
-  bench.sync(t)
+  bench.cancelPending()
   if (!t && chosen && app.classList.contains('shelf')) shelf(false)
   expandCategories(false)
   const main = document.querySelector('main')
@@ -419,20 +548,35 @@ function open(t, recipeId, opts, bodyData) {
   if (app.classList.contains('shelf')) shelf(false)
   $('turnSoft').hidden = true
   chosen = t
+  if (t && t !== bench.entry) {
+    recent(t.id)
+    timer.noteToy(t.id)
+  }
   focus(false)
   scene.classList.toggle('night', !!t?.dark)
   app.classList.toggle('playing', !!t)
+  app.dataset.view = !t ? 'home' : t === bench.entry ? 'craft' : 'play'
+  stage.paused = false
+  planner?.render()
   if (!t) {
     scene.style.background = ''
     scene.style.color = ''
+    const fig = display(book.db.settings.figure)
     stage.start((e) =>
-      Clock(e, timer, (min) => {
-        timer.set(min)
-        refresh(true)
-      }),
+      fig.create
+        ? Travel(e, timer, fig)
+        : Clock(e, timer, (min) => {
+            if (book.active && !timer.s.mode) book.active.minutes = min
+            timer.set(min)
+            refresh(true)
+          }),
     )
     main.scrollTop = homeScroll
-    viewport.setAttribute('aria-label', '左右拖动番茄调整时间')
+    viewport.setAttribute(
+      'aria-label',
+      fig.create ? fig.name + '，左右转动，上下调节视角，轻点回正' : '左右拖动番茄调整时间',
+    )
+    scene.dataset.figure = fig.id
   } else {
     main.scrollTop = 0
     $('name').textContent = t.name
@@ -456,11 +600,11 @@ function open(t, recipeId, opts, bodyData) {
     for (const [i, label] of (t.variants || []).entries()) {
       const b = document.createElement('button')
       b.textContent = label
-      b.onclick = () => {
+      bind(b, () => {
         prefs.types[t.id] = i
         save()
         startToy()
-      }
+      })
       $('variants').appendChild(b)
     }
     startToy()
@@ -509,13 +653,35 @@ function query(v) {
     cards(true)
   }
 }
-function goBack() {
-  if (planner.back()) return true
-  if (!$('mask').hidden) close()
-  else if (desk.exit()) return true
-  else if (world?.back()) return true
-  else if (bench.back()) return true
+function view(name) {
+  world?.close()
+  if (bench.is() && name !== 'craft') open(null)
+  if (app.classList.contains('vista')) world.vista(false)
+  if (app.classList.contains('focus')) focus(false)
+  const compact = innerWidth < 860 || innerHeight <= 545
+  if (name === 'toys' && !compact && !chosen) return open(toys.find((t) => t.id === prefs.lastToy) || toys[0])
+  if (name === 'home' && chosen) return open(null)
+  if (name === 'play' && !chosen) name = 'home'
+  if (name === 'toys' && compact) shelf(true)
   else if (app.classList.contains('shelf')) shelf(false)
+  app.dataset.view = name
+  if (name === 'home') {
+    planner.state.day = new Date().toLocaleDateString('sv-SE')
+  }
+  stage.paused = compact && (name === 'book' || name === 'toys')
+  if (stage.paused) stage.cancel()
+  planner.render()
+  stage.resize()
+  world.land.resize()
+  document.querySelector('main').scrollTop = 0
+}
+function goBack() {
+  if (!$('mask').hidden) close()
+  else if (desk.back()) return true
+  else if (world?.back()) return true
+  else if (planner.back()) return true
+  else if (bench.back()) return true
+  else if (app.classList.contains('shelf')) view(chosen ? 'play' : 'home')
   else if (app.classList.contains('focus')) focus(false)
   else if (!$('query').hidden) query(false)
   else if (chosen) open(null)
@@ -564,24 +730,22 @@ document.addEventListener(
 window.syncPomoVolume = updateSound
 window.PomoBack = goBack
 $('logo').innerHTML = logo
-$('home').onclick = () => open(null)
-$('edit').onclick = edit
+bind($('home'), () => open(null))
+bind($('edit'), edit)
 $('editIcon').innerHTML = icon(Pencil)
-all('#modes button').forEach(
-  (b, i) =>
-    (b.onclick = () => {
-      if (i !== timer.s.mode) resetClock(i)
-    }),
+all('#modes button').forEach((b, i) =>
+  bind(b, () => {
+    if (i !== timer.s.mode || timer.forward) resetClock(i)
+  }),
 )
-$('play').onclick = $('miniPlay').onclick = $('proceed').onclick = toggle
-$('dismiss').onclick = () => {
-  timer.s.pending = null
-  timer.save()
+for (const id of ['play', 'miniPlay', 'proceed']) bind($(id), toggle)
+bind($('dismiss'), () => {
+  timer.dismiss()
   refresh(true)
-}
-$('toClock').onclick = () => open(null)
-ctrl('restart', RotateCcw, () => resetClock(timer.s.mode))
-ctrl('skip', SkipForward, () => resetClock(timer.next))
+})
+bind($('toClock'), () => open(null))
+ctrl('restart', RotateCcw, () => resetClock(timer.s.mode, timer.s.kind))
+ctrl('skip', SkipForward, nextPhase)
 $('skip').innerHTML = glyph('skip')
 $('restart').innerHTML = glyph('reset')
 ctrl('back', ChevronLeft, () => open(null))
@@ -603,7 +767,7 @@ ctrl('random', Dices, random, '随机玩')
 ctrl('more', Shuffle, random)
 ctrl('immersive', Scan, () => focus(true))
 ctrl('restore', Minimize2, () => focus(false))
-ctrl('mobileShelf', Grid2X2, () => shelf(true))
+ctrl('mobileShelf', Grid2X2, () => view('toys'))
 ctrl('allCats', ChevronDown, () => expandCategories(!$('categoryBar').classList.contains('expanded')))
 function expandCategories(on) {
   $('categoryBar').classList.toggle('expanded', on)
@@ -612,8 +776,8 @@ function expandCategories(on) {
   $('allCats').title = on ? '收起分类' : '展开分类'
   $('allCats').setAttribute('aria-label', $('allCats').title)
 }
-ctrl('library', Grid2X2, () => shelf(true))
-ctrl('closeShelf', X, () => shelf(false))
+ctrl('library', Grid2X2, () => view('toys'))
+ctrl('closeShelf', X, () => view(chosen ? 'play' : 'home'))
 ctrl('search', Search, () => query($('query').hidden))
 ctrl('endSearch', X, () => query(false))
 $('query').querySelector('input').oninput = (e) => {
@@ -622,9 +786,9 @@ $('query').querySelector('input').oninput = (e) => {
 }
 ctrl('settings', SlidersHorizontal, settings)
 ctrl('close', X, close)
-$('mask').onclick = (e) => {
+bind($('mask'), (e) => {
   if (e.target === $('mask')) close()
-}
+})
 ctrl('volume', Volume2, () => {
   if (prefs.volume) prevLevel = prefs.volume
   sound.setVolume(prefs.volume ? 0 : prevLevel)
@@ -661,7 +825,7 @@ $('filter').addEventListener(
   { passive: false },
 )
 document.addEventListener('keydown', (e) => {
-  if (planner.shown || e.defaultPrevented) return
+  if (e.defaultPrevented || planner.modal) return
   if (e.key === 'Escape') {
     goBack()
     return
@@ -678,25 +842,112 @@ document.addEventListener('keydown', (e) => {
     return
   }
   if (desk.shown) {
-    if (e.code === 'Space' && !e.target.closest('button,input')) {
+    if (
+      e.code === 'Space' &&
+      !e.defaultPrevented &&
+      !e.repeat &&
+      $('calibrate').hidden &&
+      $('fineTune').hidden &&
+      !e.target.closest('button,input,select,summary')
+    ) {
       e.preventDefault()
       toggle()
     }
     return
   }
   if (world.opened && document.getElementById('environment').contains(e.target)) return
-  if (e.target.matches('input,select') || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return
+  if (
+    e.isComposing ||
+    e.target.isContentEditable ||
+    e.target.matches('input,select,textarea') ||
+    e.ctrlKey ||
+    e.metaKey ||
+    e.altKey ||
+    e.repeat
+  )
+    return
   if (e.code === 'Space' && !(e.target.matches('button') && e.target.matches(':focus-visible'))) {
     e.preventDefault()
     toggle()
   }
+  if (e.code === 'KeyJ' && !world.opened && !bench.is()) planner.action('jot')
   if (e.code === 'KeyR') startToy()
   if (e.code === 'KeyF')
     chosen ? focus(!app.classList.contains('focus')) : world.vista(!app.classList.contains('vista'))
   if (e.code === 'KeyN') bench.is() ? bench.random() : random()
 })
-const planner = Planner({ storage, timer, logo, open, toggle, confirmChange, sound, prefs, refresh })
+const context = restContext(storage, timer, world)
+const planner = Planner({
+  applyLibrary(list) {
+    Object.assign(prefs, list)
+    save()
+    syncLike()
+    cards(true)
+  },
+  book,
+  timer,
+  app,
+  stage,
+  toys,
+  toggle,
+  confirmChange,
+  sound,
+  prefs,
+  refresh,
+  activate,
+  resetClock,
+  editTime: edit,
+  world,
+  settings,
+  toy: (id) => open(toys.find((t) => t.id === id) || toys[0]),
+  view,
+  playing: () => !!chosen,
+  clock: () => open(null),
+})
+function nextQueued() {
+  if (!book.db.queue.length) return
+  return book.next.find((t) => book.db.queue.includes(t.id) && t.id !== timer.s.task)
+}
+bind($('finishNext'), () => {
+  const next = nextQueued()
+  if (next && !timer.s.mode && timer.s.pending) activate(next)
+  else refresh(true)
+})
+bind($('finishToy'), () => {
+  if (!timer.s.mode) return
+  if (!timer.running) {
+    timer.toggle()
+    startPhase(true)
+    refresh(true)
+  } else startPhase(true)
+})
+window.addEventListener('storage', (e) => {
+  if (e.key === workspaceKey) book.acceptExternal(e.newValue)
+})
+book.subscribe((type) => {
+  context.change(type, book.db.settings.restoreSound !== false)
+  if (type === 'external' || type === 'restore') {
+    if (type === 'external' && !$('mask').hidden && ($('applyTime') || $('accept'))) {
+      close()
+      planner.notify('另一窗口更新了计时，请重新核对时长')
+    }
+    refresh(true)
+    stage.draw(0.6)
+    if (
+      !chosen &&
+      app.dataset.view === 'home' &&
+      scene.dataset.figure !== display(book.db.settings.figure).id
+    )
+      open(null)
+  }
+})
+
 const desk = Desk({
+  nextPhase,
+  refresh,
+  toys,
+  current: () => chosen,
+  model: () => display(book.db.settings.figure),
   app,
   stage,
   timer,
@@ -710,6 +961,7 @@ const desk = Desk({
   edit,
   close,
 })
+planner.mount()
 const tex = surface(120),
   randomSeed = seeded()
 for (let i = 0; i < 10800; i++) {
@@ -721,11 +973,28 @@ filter()
 updateSound()
 timer.tick()
 open(null)
+const native = device({
+  planner,
+  book,
+  timer,
+  prefs,
+  save,
+  desk,
+  world,
+  view,
+  home: () => open(null),
+  ready: () => {
+    if (!$('mask').hidden && $('phoneNotify')) close()
+    return !planner.modal && $('mask').hidden && !bench.is()
+  },
+})
+const web = installWeb({ planner, desk, view })
 function tick() {
   const day = timer.s.day
   timer.tick()
   planner.tick()
   desk.tick()
+  native.tick?.()
   world.tick()
   refresh(day !== timer.s.day)
 }
@@ -735,12 +1004,24 @@ document.addEventListener('visibilitychange', () => {
 })
 window.addEventListener('pageshow', tick)
 window.addEventListener('resize', () => {
-  if (innerWidth > 859 && innerHeight > 545 && app.classList.contains('shelf')) shelf(false)
+  const narrow = innerWidth < 860 || innerHeight <= 545
+  if (!narrow && app.classList.contains('shelf')) view(chosen ? 'play' : 'home')
+  else if (!desk.shown && !app.classList.contains('vista')) {
+    stage.paused = narrow && ['book', 'toys'].includes(app.dataset.view)
+    if (!stage.paused) stage.draw(0.5)
+  }
 })
-if (location.hash === '#lab')
+if (!hosted && location.hash === '#lab')
   window.lab = {
     world,
     core,
+    book,
+    planner,
+    desk,
+    view,
+    execute,
+    commands,
+    controlType,
     ready,
     studio,
     recipes,

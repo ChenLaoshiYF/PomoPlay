@@ -1,0 +1,366 @@
+.psheet form.villa {
+  width: min(710px, calc(100vw - 28px), max(460px, 87vh));
+  padding-inline: 16px;
+}
+.villa .sheetTop h2 {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.villa .sheetTop button {
+  flex: none;
+}
+.psheet .villa .fields {
+  gap: 10px;
+  padding-top: 0;
+}
+.villa .roomTitle,
+.villa .roomTitle div,
+.villa .roomButtons,
+.villa .roomClock {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+}
+.villa .roomTitle {
+  font-size: 14px;
+  padding-left: 4px;
+}
+.villa .roomTitle div {
+  gap: 2px;
+  border-radius: 30px;
+  padding: 2px;
+  border: 1px solid var(--line);
+  background: var(--soft);
+}
+.psheet .villa .roomTitle button {
+  padding: 2px;
+  width: 34px;
+  height: 32px;
+  min-height: 32px;
+  color: inherit;
+}
+.psheet .villa .roomTitle button[aria-pressed='true'] {
+  color: white;
+  background: var(--jam);
+}
+.terrarium {
+  overflow: hidden;
+  display: block;
+  border-radius: 18px;
+  position: relative;
+  isolation: isolate;
+  aspect-ratio: 1.5;
+  background: #edb27c;
+  box-shadow: 0 4px 12px #582d1217;
+}
+.terrarium img,
+.terrarium .effects {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+.terrarium .moonlit {
+  opacity: 0;
+  transition: opacity 0.7s;
+}
+.terrarium.night .moonlit {
+  opacity: 1;
+}
+.psheet .villa .terrarium button {
+  padding: 0;
+  border-radius: 30%;
+  position: absolute;
+  display: grid;
+  place-items: center;
+  min-width: 30px;
+  min-height: 30px;
+  background: none;
+  border: 0;
+  line-height: 1;
+  box-shadow: none;
+  transform: none;
+  overflow: visible;
+  touch-action: manipulation;
+}
+.psheet .villa .terrarium button:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: -1px;
+  box-shadow: 0 0 0 2px #ac402c;
+}
+.psheet .villa .terrarium button svg {
+  height: 100% !important;
+  width: 100% !important;
+  pointer-events: none;
+  overflow: visible;
+  display: block;
+}
+.psheet .villa .terrarium button.roomPin {
+  color: #502710;
+  aspect-ratio: 1;
+  width: 10.5%;
+  z-index: 2;
+  border-radius: 40%;
+  background: transparent;
+  translate: -50% -50%;
+  transition: scale 0.2s;
+}
+.psheet .villa .terrarium .roomPin svg {
+  position: absolute;
+  pointer-events: auto;
+  left: calc(var(--px, 15%) - var(--size) * 0.5);
+  top: calc(var(--py, 15%) - var(--size) * 0.5);
+  --size: clamp(19px, 5.2vw, 28px);
+  width: var(--size) !important;
+  height: var(--size) !important;
+  padding: 3px;
+  background: #fff9e7eb;
+  backdrop-filter: blur(6px);
+  box-shadow:
+    inset 0 0 0 1px #fff9,
+    0 1px 4px #3f230872;
+  border-radius: 50%;
+}
+.psheet .villa .terrarium button.roomPin:hover {
+  background: #fff4;
+  scale: 1.06;
+}
+.psheet .villa .terrarium button.roomPin:active {
+  scale: 0.94;
+}
+.terrarium .cabinet {
+  left: 19%;
+  top: 38%;
+  --py: 3%;
+}
+.terrarium .books {
+  left: 21.4%;
+  top: 54%;
+  --py: 52%;
+  --px: -8%;
+}
+.terrarium .chair {
+  left: 86%;
+  top: 48%;
+  --px: -17%;
+  --py: 30%;
+}
+.terrarium .shade {
+  left: 88.5%;
+  top: 27%;
+  --px: 83%;
+  --py: 6%;
+}
+.terrarium .planter {
+  width: 16%;
+  left: 18%;
+  bottom: 16%;
+}
+.terrarium .treat {
+  width: 16%;
+  left: 69%;
+  bottom: 14.5%;
+}
+.terrarium .pal {
+  width: 32%;
+  left: 35%;
+  bottom: 17%;
+}
+.terrarium .planter svg,
+.terrarium .biscuit,
+.terrarium .friendMove,
+.terrarium .blinking {
+  transform-origin: center bottom;
+  transform-box: fill-box;
+}
+.terrarium .pal .tomatoHull {
+  fill: url(#petHull);
+}
+.terrarium .pal .tomatoLight {
+  opacity: 0.46;
+}
+.terrarium .pal .blinking {
+  transform-origin: center;
+}
+.terrarium:not(.quiet) .pal .blinking {
+  animation: roomBlink 4.6s infinite linear;
+}
+.terrarium:not(.quiet) .pal .friendMove {
+  animation: roomFriend 3.5s infinite ease-in-out;
+}
+@keyframes roomFriend {
+  0%,
+  100% {
+    transform: rotate(-2deg);
+  }
+  50% {
+    transform: scale(1.018, 0.968) rotate(3deg);
+  }
+}
+@keyframes roomBlink {
+  0%,
+  75%,
+  80%,
+  100% {
+    transform: none;
+  }
+  77% {
+    transform: scaleY(0.09);
+  }
+}
+.terrarium.night :is(.pal, .treat, .planter) svg {
+  filter: sepia(0.18) saturate(1.18) brightness(0.91);
+}
+.terrarium.night .planter svg {
+  filter: saturate(0.85) brightness(0.72);
+}
+.terrarium .effects i {
+  display: block;
+  position: absolute;
+  opacity: 0;
+  width: 1.9%;
+  aspect-ratio: 1;
+  border: 1px solid #e37746;
+  border-radius: 50%;
+  background: #ffe58d;
+  animation: roomTreat 0.64s ease-out forwards;
+  animation-delay: calc(var(--n) * 62ms + 0.18s);
+}
+.terrarium .effects .water {
+  border-radius: 0 100% 100%;
+  background: #92e7ff;
+  border: 1px solid #227192;
+  animation-name: roomDrop;
+}
+.terrarium .effects .pat {
+  background: #ff6a61;
+  clip-path: polygon(50% 20%, 80% 0, 100% 21%, 94% 53%, 50% 96%, 6% 53%, 0 21%, 20% 0);
+  width: 4%;
+  border: 0;
+}
+@keyframes roomDrop {
+  0% {
+    transform: translate(0, -8px) scale(0.1) rotate(50deg);
+    opacity: 0.2;
+  }
+  27% {
+    opacity: 1;
+  }
+  80% {
+    transform: translate(-11px, 32px) rotate(58deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-17px, 45px) rotate(45deg);
+    opacity: 0;
+  }
+}
+@keyframes roomTreat {
+  0% {
+    transform: scale(0.1);
+    opacity: 0;
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(var(--drift), -56px) scale(1.2);
+    opacity: 0;
+  }
+}
+.terrarium.quiet .moonlit {
+  transition: none;
+}
+.villa .roomTalk {
+  font-size: 14px;
+  text-align: center;
+  line-height: 1.6;
+}
+.psheet .villa .roomButtons button {
+  flex: 1;
+  position: relative;
+  background: var(--soft);
+  padding: 9px 2px;
+  gap: 6px;
+  border-radius: 15px;
+  min-height: 54px;
+}
+.psheet .villa .roomButtons button i {
+  display: none;
+}
+.psheet .villa .roomButtons button.done i {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: #246249;
+  color: #fff;
+  right: -1px;
+  top: -3px;
+}
+.psheet .villa .roomButtons button.done i svg {
+  width: 12px !important;
+  height: 12px !important;
+}
+.psheet .villa .roomClock button {
+  flex: 1;
+  min-height: 43px;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 540px) {
+  .psheet form.villa {
+    width: 100%;
+    padding-inline: 12px;
+  }
+  .psheet .villa .roomButtons button {
+    font-size: 13px;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .villa .roomTitle {
+    font-size: 13px;
+  }
+  .psheet .villa .fields {
+    padding-inline: 0;
+    gap: 12px;
+  }
+}
+@media (max-width: 350px) {
+  .terrarium .cabinet {
+    top: 36%;
+  }
+  .terrarium .books {
+    top: 55%;
+  }
+  .terrarium .shade {
+    top: 25%;
+  }
+}
+@media (max-height: 490px) and (orientation: landscape) {
+  .psheet form.villa {
+    width: min(780px, 98vw);
+  }
+  .psheet .villa .fields {
+    grid-template-columns: minmax(210px, 1.6fr) minmax(201px, 1fr);
+    align-items: center;
+    gap: 8px 15px;
+  }
+  .psheet .villa .terrarium {
+    grid-row: 1/5;
+    grid-column: 1;
+  }
+  .psheet .villa .help {
+    grid-column: 1/-1;
+  }
+  .psheet .villa .roomButtons button {
+    font-size: 12px;
+    flex-direction: column;
+  }
+}

@@ -108,7 +108,7 @@ export function drops(prefs) {
     sync()
   })
   const selector =
-    '#play,#restart,#skip,#foldToggle,#foldReset,#foldNext,.pnav .blackplus,.padd,.begin,#mainNav button,.go,#deskEntry,#turnSoft'
+    '#play,#restart,#skip,#foldToggle,#foldReset,#foldNext,.hot,.roundBtn,.psheet .foot [type=submit],.skinTile,#mainNav button,.go,#deskEntry,#turnSoft'
   let lastButton = null
   function release() {
     if (!lastButton) return

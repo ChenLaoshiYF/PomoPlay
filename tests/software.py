@@ -3,7 +3,7 @@ with sync_playwright() as s:
  b=s.chromium.launch(executable_path=next((Path.home()/'AppData/Local/ms-playwright').glob('chromium_headless_shell-*/*/chrome-headless-shell.exe'),None),args=['--disable-webgl'])
  p=attach(b,1000,720)
  assert p.evaluate("!lab.stage.renderer")
- p.locator('[data-toy=cat]').click()
+ p.click('#toyTab');p.locator('[data-toy=cat]').click()
  p.wait_for_timeout(320);p.screenshot(path=VOID/'software.png')
  result=p.evaluate("""()=>{
  const e=lab.stage;let n=0;const bad=[]

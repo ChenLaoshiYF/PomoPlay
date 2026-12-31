@@ -1,11 +1,13 @@
 <!doctype html><html lang="zh-CN">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="theme-color" content="#faf8f3"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; font-src data:; img-src data: blob:; media-src data: blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'none'; base-uri 'none'"><title>番茄小憩 · PomoPlay</title><!--ICON--><style>/*STYLE*/</style></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="theme-color" content="#faf8f3"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; font-src data:; img-src data: blob:; media-src data: blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; worker-src blob:; connect-src 'none'; base-uri 'none'"><title>番茄小憩 · PomoPlay</title><!--ICON--><style>/*STYLE*/</style></head>
 <body>
 <div id="app">
 <header id="bar">
 <button class="brand" id="home" aria-label="返回番茄钟"><span id="logo"></span><b>番茄小憩</b><small>PomoPlay</small></button>
+<nav id="mainNav" aria-label="功能区"></nav>
 <div class="tools"><button id="volume" title="声音"></button><button id="fullscreen" title="全屏"></button><button id="settings" title="偏好设置"></button></div>
 </header>
+<div id="finish" hidden role="status"><div id="finishText"></div><button id="proceed"></button><button id="finishToy" title="休息并打开玩具">玩一会</button><button id="finishNext" hidden>队列下一项</button><button id="dismiss" title="暂不开始" aria-label="暂不开始">×</button></div>
 <main>
 <section id="scene">
 <div id="clockMenu">
@@ -14,7 +16,7 @@
 <div id="clockBottom">
 <div id="timeRow"><button id="edit" title="调整时间"><span id="time">25:00</span><span id="editIcon"></span></button></div>
 <div id="timerActions"><button id="restart" title="重置时间" class="circle"></button><button id="play" class="primary"></button><button id="skip" title="切换到下一阶段" class="circle"></button></div>
-<div id="stats"></div>
+<button id="stats" title="查看今日复盘" aria-label="查看今日复盘"></button>
 </div>
 <div id="toyHead">
 <div class="nameRow"><button id="mobileShelf" class="glass" title="打开玩具箱"></button><button id="back" title="返回番茄钟" class="glass"></button><h1 id="name"></h1><button id="like" title="收藏"></button></div>
@@ -42,6 +44,5 @@
 </main>
 </div>
 <div id="mask" hidden><section id="panel" role="dialog" aria-modal="true" aria-labelledby="panelTitle"><div class="dialogHead"><h2 id="panelTitle"></h2><button id="close" title="关闭"></button></div><div id="content"></div></section></div>
-<div id="finish" hidden role="status"><div id="finishText"></div><button id="proceed"></button><button id="dismiss" title="暂不开始"></button></div>
 <script>/*APP*/</script>
 </body></html>

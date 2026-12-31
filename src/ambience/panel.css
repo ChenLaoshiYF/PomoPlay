@@ -295,6 +295,14 @@
   z-index: 30;
   background: var(--bg);
 }
+/* The planner normally occupies the second desktop column. The sound
+   mixer temporarily uses that same track. Keep the planner mounted so its
+   filters, unsent input, focus and scroll position survive the switch. */
+@media (min-width: 860px) and (min-height: 546px) {
+  #app.skyMode #planner {
+    display: none;
+  }
+}
 .skyMode #catalog,
 .skyMode #workPanel {
   display: none !important;
@@ -771,7 +779,7 @@
   .vista.skyMode #scene {
     right: 0;
   }
-  .skyMode #catalog {
+  .skyMode[data-view='toys'] #catalog {
     display: flex !important;
   }
   .skyMode.playing #catalog {

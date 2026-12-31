@@ -17,14 +17,13 @@ with sync_playwright() as s:
  for i,v in [(1,'07:00'),(2,'19:00')]:
     choose(i);eq(i,v);p.wait_for_timeout(680)
     p.screenshot(path=VOID/f'break{i}.png')
-    p.click('#planTab')
-    click('nav:5')
+    p.click('#timeKey')
     click('duration')
-    assert p.input_value('[name=minutes]')==str(int(v[:2]))
-    p.click('.foot .selected')
+    assert p.input_value('#dur'+str(i))==str(int(v[:2]))
+    p.click('#applyTime')
     eq(i,v)
     assert p.inner_text('#dial')==v
-    p.locator('.suggest button').click()
+    p.click('#clockTab')
  choose(0)
  for mode in [1,1,1,2]:
     eq(0,'23:00');p.click('#play')

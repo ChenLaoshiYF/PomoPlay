@@ -1,3 +1,4 @@
+import { bind } from '../actions.js'
 import {
   createElement,
   Sunset,
@@ -124,7 +125,7 @@ export function Environment(ctx) {
   $('toyHead')
     .querySelector('.pocket')
     .insertAdjacentHTML('beforeend', button('wideMix', Headphones, '风景与声音'))
-  $('wideMix').onclick = () => show(1)
+  bind($('wideMix'), () => show(1))
   const body = $('skyBody')
   const setTitle = (el, label) => {
     el.title = label
@@ -264,9 +265,9 @@ export function Environment(ctx) {
       const k = b.dataset.view
       b.classList.toggle('on', land.current.id === k)
       b.setAttribute('aria-pressed', land.current.id === k)
-      b.onclick = () => choose(k)
+      bind(b, () => choose(k))
     }
-    $('pickPhoto').onclick = () => $('photoFile').click()
+    bind($('pickPhoto'), () => $('photoFile').click())
     $('photoFile').onchange = async (e) => {
       const file = e.target.files[0]
       if (!file) return
@@ -281,12 +282,12 @@ export function Environment(ctx) {
       }
     }
     if (custom)
-      $('erasePhoto').onclick = async () => {
+      bind($('erasePhoto'), async () => {
         await setPhoto(null, note)
         if (o.id === 'local') choose('dawn', false)
         land.assign(null)
         if (open && tab === 0) viewTab()
-      }
+      })
     range('skyDim', (v) => {
       o.dim = v
       scene.style.setProperty('--shade', v)
@@ -334,10 +335,10 @@ export function Environment(ctx) {
       else mix.setFade()
       sync()
     })
-    $('emptyBed').onclick = () => {
+    bind($('emptyBed'), () => {
       mix.select({})
       save()
-    }
+    })
     if (mix.until) $('sleepBed').value = mix.sleepLength
     $('sleepBed').onchange = (e) => {
       mix.sleepLength = +e.target.value
@@ -356,7 +357,7 @@ export function Environment(ctx) {
         if (v) quietTip()
         save()
       }
-      b.querySelector('button').onclick = () => adjust(mix.levels[k] ? 0 : lastLevels[k] || 0.55)
+      bind(b.querySelector('button'), () => adjust(mix.levels[k] ? 0 : lastLevels[k] || 0.55))
       b.querySelector('input').oninput = (e) => adjust(+e.target.value * 0.01)
     }
   }
@@ -400,18 +401,18 @@ export function Environment(ctx) {
     check('skyBell', prefs, 'alarm', () => {
       if (prefs.alarm) sound.play('metal', 0, 0.55, 0.86, true)
     })
-    $('undoFx').onclick = () => {
+    bind($('undoFx'), () => {
       prefs.mix = {}
       prefs.effects = 1
       save()
       fxTab()
-    }
+    })
     for (const b of body.querySelectorAll('[data-try]'))
-      b.onclick = () => {
+      bind(b, () => {
         sound.wake()
         sound.play(b.dataset.try, 0, 0.89)
         sound.buzz(1)
-      }
+      })
   }
   function combosTab() {
     const mine = prefs.combos
@@ -438,7 +439,7 @@ export function Environment(ctx) {
         b.classList.toggle('on', readyMixes[+b.dataset.preset] === m)
     }
     const code = $('comboText')
-    $('copyCombo').onclick = async () => {
+    bind($('copyCombo'), async () => {
       code.value = makeCode({ scene: land.current.id, levels: mix.levels, level: state.level, visual: o })
       code.focus()
       code.select()
@@ -454,8 +455,8 @@ export function Environment(ctx) {
         } catch {}
         note('已选中搭配码，可以手动复制')
       }
-    }
-    $('importCombo').onclick = () => {
+    })
+    bind($('importCombo'), () => {
       const m = readCode(code.value, land.current.id)
       if (!m) {
         note('搭配码不完整或格式不正确')
@@ -464,16 +465,15 @@ export function Environment(ctx) {
       }
       load(m)
       note('已应用搭配，可在上方保存')
-    }
-    for (const b of body.querySelectorAll('[data-preset]'))
-      b.onclick = () => load(readyMixes[+b.dataset.preset])
+    })
+    for (const b of body.querySelectorAll('[data-preset]')) bind(b, () => load(readyMixes[+b.dataset.preset]))
     for (const [i, m] of mine.entries()) {
       const row = document.createElement('div')
       row.innerHTML = `<button class="recall">${icon(Play)}<span><b></b><small></small></span></button>${button('delCombo' + i, Trash2, '删除搭配')}`
       row.querySelector('b').textContent = m.name
       row.querySelector('small').textContent = groupName(cleanLevels(m.levels))
-      row.firstElementChild.onclick = () => load(m)
-      row.lastElementChild.onclick = () => {
+      bind(row.firstElementChild, () => load(m))
+      bind(row.lastElementChild, () => {
         if (!row.dataset.confirm) {
           row.dataset.confirm = 'yes'
           row.lastElementChild.textContent = '确认删除'
@@ -486,7 +486,7 @@ export function Environment(ctx) {
         mine.splice(i, 1)
         save()
         combosTab()
-      }
+      })
       $('myCombos').append(row)
     }
     $('newCombo').onsubmit = (e) => {
@@ -526,10 +526,15 @@ export function Environment(ctx) {
     if (modal) drawer.setAttribute('aria-modal', 'true')
     else drawer.removeAttribute('aria-modal')
     if (!app.classList.contains('shelf') && !app.classList.contains('workSheet'))
-      stage.paused = modal || app.classList.contains('vista')
+      stage.paused =
+        modal || app.classList.contains('vista') || (phone() && ['book', 'toys'].includes(app.dataset.view))
     if (modal) stage.cancel()
     $('bar').inert = modal
     scene.inert = modal
+    for (const id of ['planner', 'peek', 'catalog', 'workPanel']) {
+      const node = $(id)
+      if (node) node.inert = modal
+    }
     if (!stage.paused) stage.draw(0.45)
   }
   function show(i = 0) {
@@ -583,39 +588,37 @@ export function Environment(ctx) {
         clock.innerHTML = icon(timer.running ? Pause : Play) + '<span>' + text + '</span>'
       }
     }
-    if (!document.hidden && o.rotate > 0 && Date.now() - rotationAt >= o.rotate * 60000) {
+    if (!land.preview && !document.hidden && o.rotate > 0 && Date.now() - rotationAt >= o.rotate * 60000) {
       choose(locations[(locations.indexOf(land.current) + 1) % locations.length].id)
     }
   }
-  $('skyOpen').onclick = () => (open ? close() : show())
-  $('skyMask').onclick = $('skyDone').onclick = close
-  $('skyTrack').onclick = () => select(1)
-  $('goSleep').onclick = () => {
+  bind($('skyOpen'), () => (open ? close() : show()))
+  for (const id of ['skyMask', 'skyDone']) bind($(id), close)
+  bind($('skyTrack'), () => select(1))
+  bind($('goSleep'), () => {
     select(1)
     $('sleepBed').focus()
-  }
-  for (const b of drawer.querySelectorAll('[data-sky]')) b.onclick = () => select(+b.dataset.sky)
-  $('landPlay').onclick =
-    $('vistaPlay').onclick =
-    $('skyPlay').onclick =
-      () => {
-        if (mix.playing) mix.stop()
-        else {
-          mix.start()
-          quietTip()
-        }
-        save()
+  })
+  for (const b of drawer.querySelectorAll('[data-sky]')) bind(b, () => select(+b.dataset.sky))
+  for (const id of ['landPlay', 'vistaPlay', 'skyPlay'])
+    bind($(id), () => {
+      if (mix.playing) mix.stop()
+      else {
+        mix.start()
+        quietTip()
       }
-  $('landOnly').onclick = () => {
+      save()
+    })
+  bind($('landOnly'), () => {
     vista(true)
     tick()
-  }
-  $('vistaTune').onclick = () => show(0)
-  $('vistaTime').onclick = () => {
+  })
+  bind($('vistaTune'), () => show(0))
+  bind($('vistaTime'), () => {
     ctx.toggle()
     tick()
-  }
-  $('leaveVista').onclick = () => vista(false)
+  })
+  bind($('leaveVista'), () => vista(false))
   $('bar').addEventListener(
     'click',
     (e) => {
@@ -650,6 +653,23 @@ export function Environment(ctx) {
   return {
     land,
     mix,
+    scene(id) {
+      if (
+        locations.some((x) => x.id === id) ||
+        swatches.some((x) => x.id === id) ||
+        (id === 'local' && land.local)
+      )
+        choose(id, false)
+    },
+    preset(name) {
+      if (name === 'off') mix.stop()
+      else {
+        const m = readyMixes.find((r) => r.name === name)
+        if (m) mix.select(m.levels, true)
+      }
+      sync()
+      save()
+    },
     show,
     close,
     tick,

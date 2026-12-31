@@ -1,3 +1,4 @@
+import { bind } from '../actions.js'
 import {
   createElement,
   Hand,
@@ -54,9 +55,7 @@ import {
   Flower2,
   Sparkles,
   Trash2,
-  Timer,
   Shapes,
-  LayoutGrid,
   AudioLines,
   Volume2,
   ZoomIn,
@@ -220,14 +219,6 @@ export function Workshop({
       else toast('设备暂时无法载入 WebAssembly，普通玩具仍可使用')
     })
   }
-  const nav = document.createElement('nav')
-  nav.id = 'mainNav'
-  nav.setAttribute('aria-label', '功能区')
-  nav.innerHTML =
-    btn('clockTab', Timer, '番茄钟', '番茄钟') +
-    btn('workTab', Layers3, '捏泥工坊', '捏泥工坊') +
-    btn('toyTab', LayoutGrid, '玩具箱', '玩具箱')
-  $('bar').insertBefore(nav, $('bar').lastElementChild)
   const pro = document.createElement('button')
   pro.id = 'openDesk'
   pro.innerHTML = `<span class="proText"><strong>脆皮捏泥工坊</strong><small>28 种配方　·　自由调泥</small></span><span class="samples">${['mint', 'berry', 'duck'].map((k) => `<img src="${window.formulaPics[k] || ''}" alt="">`).join('')}</span>${icon(ChevronRight)}`
@@ -364,48 +355,45 @@ export function Workshop({
     else
       html += `<div class="noWorks">${icon(Archive)}<b>这里会放你做过的泥</b><p>点右上角的保存，就能留下捏过的形状、配料和碎片。</p></div>`
     content.innerHTML = html
-    all('#groupPills button').forEach(
-      (b, i) =>
-        (b.onclick = () => {
-          state.group = i
-          gallery()
-          content.scrollTop = 0
-        }),
+    all('#groupPills button').forEach((b, i) =>
+      bind(b, () => {
+        state.group = i
+        gallery()
+        content.scrollTop = 0
+      }),
     )
-    all('.formula').forEach(
-      (a) =>
-        (a.onclick = () => {
-          const uid = a.dataset.uid
-          if (uid) {
-            const item = state.saves.find((k) => k.uid === uid)
-            if (!item) return
-            create(item.data.config.id, item.data.config, item.data)
-            state.loaded = uid
-            $('name').textContent = item.name
-            refreshTiles()
-          } else create(a.dataset.recipe)
-          sheet(false)
-        }),
+    all('.formula').forEach((a) =>
+      bind(a, () => {
+        const uid = a.dataset.uid
+        if (uid) {
+          const item = state.saves.find((k) => k.uid === uid)
+          if (!item) return
+          create(item.data.config.id, item.data.config, item.data)
+          state.loaded = uid
+          $('name').textContent = item.name
+          refreshTiles()
+        } else create(a.dataset.recipe)
+        sheet(false)
+      }),
     )
-    all('.eraseWork').forEach(
-      (b, i) =>
-        (b.onclick = () => {
-          const work = shown[i]
-          dialog(
-            '删除作品？',
-            `<p>将从本机移除「${escape(work.name)}」。当前工作台上的泥会保留。</p><button id="deleteWork" class="primary">确认删除</button>`,
-          )
-          $('deleteWork').onclick = async () => {
-            try {
-              await db.remove(work)
-              state.saves = state.saves.filter((a) => a.uid !== work.uid)
-              gallery()
-              close()
-            } catch {
-              toast('暂时无法删除')
-            }
+    all('.eraseWork').forEach((b, i) =>
+      bind(b, () => {
+        const work = shown[i]
+        dialog(
+          '删除作品？',
+          `<p>将从本机移除「${escape(work.name)}」。当前工作台上的泥会保留。</p><button id="deleteWork" class="primary">确认删除</button>`,
+        )
+        bind($('deleteWork'), async () => {
+          try {
+            await db.remove(work)
+            state.saves = state.saves.filter((a) => a.uid !== work.uid)
+            gallery()
+            close()
+          } catch {
+            toast('暂时无法删除')
           }
-        }),
+        })
+      }),
     )
     refreshTiles()
   }
@@ -485,14 +473,14 @@ export function Workshop({
         t.wake(0.39)
       })
     $('peelAll').disabled = !t.shell
-    $('peelAll').onclick = () => {
+    bind($('peelAll'), () => {
       sheet(false)
       t.crumble()
-    }
-    $('restartBase').onclick = () => {
+    })
+    bind($('restartBase'), () => {
       remake()
       sheet(false)
-    }
+    })
   }
   function toppings() {
     const t = live(),
@@ -532,51 +520,51 @@ export function Workshop({
       }
     }
     dye(state.ink, false)
-    for (const b of all('.dyes button')) b.onclick = () => dye(b.dataset.pigment)
+    for (const b of all('.dyes button')) bind(b, () => dye(b.dataset.pigment))
     $('inkMix').onchange = (e) => dye(e.target.value)
-    $('useDye').onclick = () => {
+    bind($('useDye'), () => {
       equip('paint')
       sheet(false)
-    }
-    $('useInject').onclick = () => {
+    })
+    bind($('useInject'), () => {
       equip('inject')
       sheet(false)
-    }
+    })
     for (const b of all('#decorList button')) {
       b.classList.toggle('active', b.dataset.ingredient === t.topping)
-      b.onclick = () => {
+      bind(b, () => {
         t.topping = state.part = b.dataset.ingredient
         all('#decorList button').forEach((a) => a.classList.toggle('active', b === a))
         equip('sprinkle')
         sheet(false)
-      }
+      })
     }
-    $('shakeIn').onclick = () => {
+    bind($('shakeIn'), () => {
       t.history.mark()
       t.filling.sprinkle({ x: 0, y: 0, z: 1.57 }, t.topping, 32)
       t.wake(0.45)
       sheet(false)
-    }
-    $('cleanIn').onclick = () => {
+    })
+    bind($('cleanIn'), () => {
       t.history.mark()
       t.filling.clear()
       t.wake(0.22)
-    }
-    $('airTool').onclick = () => {
+    })
+    bind($('airTool'), () => {
       equip('air')
       sheet(false)
-    }
+    })
     wireRange('air', (v) => {
       c.air = v * 0.01
     })
-    $('airIn').onclick = () => {
+    bind($('airIn'), () => {
       t.history.mark()
       t.aerate()
       t.wake(0.68)
       t.sound.play('ooze', 0, 0.61)
       equip('fold')
       sheet(false)
-    }
+    })
   }
   const dipPalette = ['#bcd5c5', '#ffc875', '#f33d5c', '#613726', '#9ad9ef', '#cd8c58', '#f5f3ed']
   const dip = { crust: 'chocolate', skin: dipPalette[3], thickness: 0.46, brittle: 0.52 }
@@ -662,25 +650,25 @@ export function Workshop({
       for (const b of all('[data-coatpaint]')) b.classList.toggle('active', b.dataset.coatpaint === dip.skin)
     }
     for (const b of all('[data-coating]'))
-      b.onclick = () => {
+      bind(b, () => {
         dip.crust = b.dataset.coating
         dip.skin = dipPalette[crusts.indexOf(dip.crust)]
         refresh()
         sound.wake()
         sound.play('knock', 0, 0.5, [1.21, 0.87, 1.39, 0.68, 1.36, 0.94, 0.72][crusts.indexOf(dip.crust)])
-      }
+      })
     for (const b of all('[data-coatpaint]'))
-      b.onclick = () => {
+      bind(b, () => {
         dip.skin = b.dataset.coatpaint
         refresh()
-      }
+      })
     $('dipColor').oninput = (e) => {
       dip.skin = e.target.value
       refresh()
     }
     wireRange('dipper', (v) => (dip.thickness = v / 100))
     wireRange('snap', (v) => (dip.brittle = v / 100))
-    $('glazeNow').onclick = () => {
+    bind($('glazeNow'), () => {
       sound.wake()
       try {
         if (t.coat(dip)) {
@@ -693,11 +681,11 @@ export function Workshop({
         toast('这团泥太碎了，请先收团再试')
         console.error(err)
       }
-    }
-    $('glazePeel').onclick = () => {
+    })
+    bind($('glazePeel'), () => {
       t.crumble()
       sheet(false)
-    }
+    })
     refresh()
     glazeInfo()
   }
@@ -732,10 +720,10 @@ export function Workshop({
       range('volume', '总音量', prefs.volume * 100) +
       mixing.map(([k, l]) => range(k, l, (prefs.mix[k] ?? 1) * 100, 0, 150)).join('') +
       `<label class="row smallRow">触觉反馈<input id="vibeBench" type="checkbox" ${prefs.vibrate ? 'checked' : ''}></label>`
-    $('benchSky').onclick = () => {
+    bind($('benchSky'), () => {
       sheet(false)
       $('skyOpen').click()
-    }
+    })
     wireRange('zoom', (v) => t.zoom(v / 100))
     wireRange(
       'tilt',
@@ -756,16 +744,16 @@ export function Workshop({
         t.look.remap(c, t.batch.cfg)
         stage.draw(0.18)
       }
-    $('chooseView').onclick = () => {
+    bind($('chooseView'), () => {
       equip('view')
       sheet(false)
-    }
-    $('resetView').onclick = () => {
+    })
+    bind($('resetView'), () => {
       t.zoom(1)
       t.spin.rotation.z = 0
       t.hinge.rotation.x = -0.512
       stats()
-    }
+    })
     $('showTools').onchange = (e) => {
       prefs.showTools = t.toolVisible = e.target.checked
       save()
@@ -877,7 +865,7 @@ export function Workshop({
     $('workName').onkeydown = (e) => {
       if (e.key === 'Enter') $('saveWork').click()
     }
-    $('saveWork').onclick = async () => {
+    bind($('saveWork'), async () => {
       const name = $('workName').value.trim() || t.c.name
       $('saveWork').disabled = true
       const at = Date.now(),
@@ -891,70 +879,64 @@ export function Workshop({
       selectTab(0)
       content.scrollTop = 0
       toast(ok ? '作品已保存在本机' : '本机存储不可用，本次打开期间可恢复')
-    }
+    })
   }
-  $('wQuarter').onclick = () => {
+  bind($('wQuarter'), () => {
     stage.cancel()
     const t = live()
     if (t) {
       t.quarter = Math.PI / 2
       stage.draw(0.5)
     }
-  }
-  $('workTab').onclick = () => {
-    if (!cls()) open()
-    else {
-      selectTab(0)
-      sheet(true)
-    }
-  }
-  pro.onclick = () => open()
-  $('clockTab').onclick = clock
-  $('toyTab').onclick = library
-  $('idea').onclick = chooseRecipe
-  $('stash').onclick = keep
-  $('foldPanel').onclick = () => sheet(false)
-  $('panelShade').onclick = () => sheet(false)
-  $('panelMobile').onclick = () => sheet(true)
-  $('wUndo').onclick = () => {
+  })
+  bind(pro, () => open())
+
+  bind($('idea'), chooseRecipe)
+  bind($('stash'), keep)
+  bind($('foldPanel'), () => sheet(false))
+  bind($('panelShade'), () => sheet(false))
+  bind($('panelMobile'), () => sheet(true))
+  bind($('wUndo'), () => {
     const t = live()
     if (t.history.visit()) {
       if (state.tab !== 0) selectTab(state.tab, false)
       stats()
     }
-  }
-  $('wRedo').onclick = () => {
+  })
+  bind($('wRedo'), () => {
     const t = live()
     if (t.history.visit(false)) {
       if (state.tab !== 0) selectTab(state.tab, false)
       stats()
     }
-  }
-  $('wGather').onclick = () => {
+  })
+  bind($('wGather'), () => {
     live()?.compact()
-  }
-  $('wReset').onclick = () => {
+  })
+  bind($('wReset'), () => {
     const t = live()
     if (t) create(t.c.id, { ...t.c }, null, true)
-  }
-  $('wScan').onclick = () => focus(true)
-  $('showRack').onclick = () => {
+  })
+  bind($('wScan'), () => focus(true))
+  bind($('showRack'), () => {
     app.classList.toggle('tempRack')
     requestAnimationFrame(deck)
-  }
+  })
   for (const a of all('#toolScroll button[data-act]'))
-    a.onclick = () => {
+    bind(a, () => {
       equip(a.dataset.act)
       sound.wake()
       sound.play('key', 0, 0.32)
-    }
-  for (const a of all('#tabKeys button')) a.onclick = () => selectTab(+a.dataset.tab)
+    })
+  for (const a of all('#tabKeys button')) bind(a, () => selectTab(+a.dataset.tab))
   const rack = $('toolScroll')
   rack.onscroll = deck
-  $('toolsPrev').onclick = () =>
-    rack.scrollBy({ left: -Math.max(200, rack.clientWidth * 0.81), behavior: 'smooth' })
-  $('toolsNext').onclick = () =>
-    rack.scrollBy({ left: Math.max(200, rack.clientWidth * 0.81), behavior: 'smooth' })
+  bind($('toolsPrev'), () =>
+    rack.scrollBy({ left: -Math.max(200, rack.clientWidth * 0.81), behavior: 'smooth' }),
+  )
+  bind($('toolsNext'), () =>
+    rack.scrollBy({ left: Math.max(200, rack.clientWidth * 0.81), behavior: 'smooth' }),
+  )
   $('viewport').addEventListener(
     'wheel',
     (e) => {
@@ -1029,11 +1011,8 @@ export function Workshop({
     remake() {
       if (live()) $('wReset').click()
     },
-    sync(w) {
+    cancelPending() {
       request++
-      $('clockTab').classList.toggle('on', !w)
-      $('workTab').classList.toggle('on', w === entry)
-      $('toyTab').classList.toggle('on', !!w && w !== entry)
     },
   }
 }

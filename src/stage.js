@@ -1,4 +1,4 @@
-import { drawCrease } from './crease.js'
+import { drawCrease, creaseScale, creaseContact } from './crease.js'
 import { T, dispose } from './graphics.js'
 import { LightRig } from './lighting.js'
 import { Software } from './software.js'
@@ -38,6 +38,7 @@ export class Stage {
     })
     this.gpu.addEventListener('webglcontextrestored', () => {
       this.lost = false
+      this.checkFoldBuffer = true
       this.draw(2)
     })
     this.resize = () => {
@@ -68,10 +69,7 @@ export class Stage {
     this.dpr = scale
     const s = this.span || 2.72
     this.u = Math.min(w, h) / s
-    if(this.fold && this.renderer) {
- const cos=Math.cos((180-this.fold.angle)*Math.PI/360)
- this.u=Math.min(w*.32,h*.374*cos)
- }
+    if (this.fold) this.u = creaseScale(w, h, this.fold)
     this.halfW = w / this.u / 2
     this.halfH = h / this.u / 2
     this.cam.left = -this.halfW
@@ -80,9 +78,14 @@ export class Stage {
     this.cam.bottom = -this.halfH
     this.cam.updateProjectionMatrix()
     this.cam.updateMatrixWorld()
-    this.renderer?.setSize(Math.round(w * scale), Math.round(h * scale), false)
-    this.cpu.width = Math.round(w * scale)
-    this.cpu.height = Math.round(h * scale)
+    const width = Math.round(w * scale),
+      height = Math.round(h * scale)
+    if (this.gpu.width !== width || this.gpu.height !== height) {
+      this.renderer?.setSize(width, height, false)
+      this.checkFoldBuffer = true
+    }
+    if (this.cpu.width !== width) this.cpu.width = width
+    if (this.cpu.height !== height) this.cpu.height = height
     this.toy?.resize?.()
     this.rig?.layout()
     this.draw(0.45)
@@ -124,9 +127,10 @@ export class Stage {
   }
   pointer(e) {
     if (!this.toy || (e.button > 0 && e.type === 'pointerdown')) return
-    const b = this.host.getBoundingClientRect(),
-      x = (e.clientX - b.left - b.width / 2) / this.u,
+    const b = this.host.getBoundingClientRect()
+    let x = (e.clientX - b.left - b.width / 2) / this.u,
       y = (b.height / 2 - e.clientY + b.top) / this.u
+    if (this.fold) ({ x, y } = creaseContact(x, y, this.fold))
     let p = this.hands.get(e.pointerId)
     const now = performance.now()
     if (e.type === 'pointerdown') {
@@ -199,6 +203,16 @@ export class Stage {
       this.last = 0
       return
     }
+    // Keep full input cadence while touching. A running miniature moves
+    // slowly between touches, so cap its idle frame rate independently of
+    // the timer. Ground truth for progress is the stored deadline.
+    if (this.last && this.toy.design && !this.hands.size) {
+      const maxFps = this.prefs.quality === 1 ? 20 : this.prefs.quality === 2 ? 60 : 30
+      if (t - this.last < 1000 / maxFps - 1) {
+        this.draw(0)
+        return
+      }
+    }
     const dt = this.last ? clamp((t - this.last) / 1000, 0.001, 0.05) : 1 / 60
     this.last = t
     this.active -= dt
@@ -220,9 +234,9 @@ export class Stage {
       c.restore()
     } else if (this.renderer) {
       this.rig.update()
-      if(this.fold) drawCrease(this)
+      if (this.fold) drawCrease(this)
       else this.renderer.render(this.scene, this.cam)
-    } else this.software.draw(this.scene, this.w, this.h, this.u)
+    } else this.software.draw(this.scene, this.w, this.h, this.u, this.fold)
     this.frames++
   }
 }

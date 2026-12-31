@@ -137,6 +137,9 @@ const frag =
  #ifdef BERRY_SKIN
  uniform float split,fruit;
  #endif
+ #ifdef ENAMEL_PIN
+ uniform sampler2D enamel;
+ #endif
  #ifdef TOMATO_SCALE
  uniform sampler2D dialInk;
  #endif
@@ -338,6 +341,11 @@ const frag =
  n=normalize(n+vec3(.01+.39*fold-.24*threadLight,twill*.036,.012));
  diffuse=dot(n,light);
  }
+ #endif
+ #ifdef ENAMEL_PIN
+ vec2 wrapUV=vec2(.5+atan(B.x,B.z)*.15915494,(B.y+.72)/.68);
+ vec4 ornament=texture2D(enamel,wrapUV);
+ if(wrapUV.y>=0.&&wrapUV.y<=1.)albedo=mix(albedo,ornament.rgb,ornament.a);
  #endif
  #ifdef TOMATO_SCALE
  vec2 printUV=vec2(.00833333+atan(B.x,B.z)*.15915494,(B.y-.006)/.343);

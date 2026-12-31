@@ -1,29 +1,39 @@
 # 番茄小憩 · PomoPlay
 
-开发人员　小陈同学和小余同学　·　[官方网站](https://chenlaoshiyf.github.io/PomoPlay/)　·　[0.6.0 使用说明](docs/0.6.0.md)
+[打开网页版](https://chenlaoshiyf.github.io/PomoPlay/play/) · [下载 0.7.0](https://github.com/ChenLaoshiYF/PomoPlay/releases/tag/v0.7.0) · [官网与互动演示](https://chenlaoshiyf.github.io/PomoPlay/) · [52 秒有声演示](https://github.com/ChenLaoshiYF/PomoPlay/releases/download/v0.7.0/PomoPlay-Preview.mp4) · [使用说明](docs/0.7.0.md) · [测试记录](docs/0.7-验收.md) · [交互研究](docs/0.7-交互研究.md)
 
-点首页「今日计划」进入四象限，点任务旁的三角形开始专注。半折手机可试试折叠桌钟，普通屏幕可以手动模拟。半折至约 90°，拖动番茄调视点，轻触隐藏或恢复按键。
+开发人员　小陈同学和小余同学
 
-![计划、月历和专注](docs/images/planning.png)
+从四象限里挑一件事，点它旁边的三角形。番茄钟开始走，任务留在手边。突然想到明天要带伞，按 `J` 记一句，回去接着做。休息时换一场雨，听咸鸭蛋的壳在指下裂开。
 
-打开番茄钟，选一处风景，在雨声里捏一只麻薯小猫，或把咸鸭蛋的脆壳一片片剥开。做完一段专注，再去玩具箱挑一个小游戏。全程可以离线，无账号、广告或内购。
+![桌面版实际界面，四象限计划与三维番茄钟并排显示](site/media/today.webp)
 
-[下载 0.6.0](https://github.com/ChenLaoshiYF/PomoPlay/releases/tag/v0.6.0) · [看 32 秒有声演示](https://github.com/ChenLaoshiYF/PomoPlay/releases/download/v0.4.0/PomoPlay-Preview.mp4) · [验收记录](docs/验收记录.md) · [调研与设计](docs/调研与设计.md)
+| [选皮肤](https://chenlaoshiyf.github.io/PomoPlay/play/?open=skin) | [试折叠桌钟](https://chenlaoshiyf.github.io/PomoPlay/play/?open=desk) | [进玩具箱](https://chenlaoshiyf.github.io/PomoPlay/play/?open=toys) |
+| --- | --- | --- |
+| ![限定皮肤](site/media/wardrobe.webp) | ![折痕两侧共享同一个三维视点](site/media/fold.webp) | ![手指拉伸麻薯小猫](site/media/cat.webp) |
 
-![番茄钟和玩具箱](docs/images/home.jpg)
+- **想给今天换个样子**，在「偏好设置 → 外观与皮肤」选 8 套常驻或 10 套限定。按住预览，松手后点「用这套」保存。「我的 → 换装」还能给小茄换头饰和鞋。
+- **想换一种计时**，点钟面边的摆件按钮，试试雪线缆车、林间小火车、鲸鱼浅湾和流金沙漏。时长、任务与进度都跟着走。
+- **想先做再整理**，用[随手记](https://chenlaoshiyf.github.io/PomoPlay/play/?open=jot)把灵感放进收件箱，稍后拖到日历，或从[今日计划](https://chenlaoshiyf.github.io/PomoPlay/play/?open=plan)排进空档。
+- **想留份记录**，到「我的」看心情月历、目标与习惯、统计复盘。能导出日历、表格、图片和本机备份。无账号、广告或内购。
+
+| 今天的时间线 | 温室里的小茄 | 手记与心情月历 |
+| --- | --- | --- |
+| ![日程和重叠时段](site/media/agenda.webp) | ![小院](site/media/room.webp) | ![心情月历](site/media/mood.webp) |
 
 ## 下载与运行
 
 | 平台 | 下载 | 使用说明 |
 | --- | --- | --- |
-| Windows x64 | [便携 EXE](https://github.com/ChenLaoshiYF/PomoPlay/releases/download/v0.6.0/PomoPlay.exe) | 双击启动，依赖 WebView2 Runtime。无发行者签名。 |
-| 浏览器 | [离线 HTML](https://github.com/ChenLaoshiYF/PomoPlay/releases/download/v0.6.0/PomoPlay.html) | 下载后用近期版本的 Edge 或 Chrome 打开，无需服务器。 |
-| Android | [测试版 APK](https://github.com/ChenLaoshiYF/PomoPlay/releases/download/v0.6.0/PomoPlay-Android.apk) | Android 8.0 起，需要较新的系统 WebView。使用测试签名，已在 Android 14 模拟器安装和操作。 |
-| macOS | [双架构 ZIP](https://github.com/ChenLaoshiYF/PomoPlay/releases/download/v0.6.0/PomoPlay-macOS.zip) | 面向 macOS 12 及以上版本，含 Intel 与 Apple Silicon 两种架构和独立网页。未经 Mac 实机验证、Developer ID 签名和公证。系统拦截时可打开包里的网页。 |
-| HarmonyOS | [Stage 工程](https://github.com/ChenLaoshiYF/PomoPlay/releases/download/v0.6.0/PomoPlay-HarmonyOS-Stage.zip) | 用 DevEco Studio 配置设备签名并构建。商用鸿蒙手机未实测。 |
-| OpenHarmony | [未签名 HAP](https://github.com/ChenLaoshiYF/PomoPlay/releases/download/v0.6.0/PomoPlay-OpenHarmony-unsigned.hap) | 供开发测试，需要匹配的系统和本地签名。本版本未经真机测试。 |
+| 在线与安装到主屏幕 | [打开应用](https://chenlaoshiyf.github.io/PomoPlay/play/) | 首次加载需联网。支持离线缓存的浏览器可在缓存就绪后断网重开。 |
+| Windows x64 | [便携 EXE](https://github.com/ChenLaoshiYF/PomoPlay/releases/download/v0.7.0/PomoPlay.exe) | 双击启动，依赖 WebView2 Runtime。无发行者签名。 |
+| 浏览器 | [离线 HTML](https://github.com/ChenLaoshiYF/PomoPlay/releases/download/v0.7.0/PomoPlay.html) | 下载后用近期版本的 Edge 或 Chrome 打开，无需服务器。 |
+| Android | [测试版 APK](https://github.com/ChenLaoshiYF/PomoPlay/releases/download/v0.7.0/PomoPlay-Android.apk) | Android 8.0 起，需要较新的系统 WebView。使用测试签名，已在 Android 14 模拟器安装和操作。 |
+| macOS | [双架构 ZIP](https://github.com/ChenLaoshiYF/PomoPlay/releases/download/v0.7.0/PomoPlay-macOS.zip) | 面向 macOS 12 及以上版本，含 Intel 与 Apple Silicon 两种架构和独立网页。未经 Mac 实机验证、Developer ID 签名和公证。系统拦截时可打开包里的网页。 |
+| HarmonyOS | [Stage 工程](https://github.com/ChenLaoshiYF/PomoPlay/releases/download/v0.7.0/PomoPlay-HarmonyOS-Stage.zip) | 用 DevEco Studio 配置设备签名并构建。商用鸿蒙手机未实测。 |
+| OpenHarmony | [未签名 HAP](https://github.com/ChenLaoshiYF/PomoPlay/releases/download/v0.7.0/PomoPlay-OpenHarmony-unsigned.hap) | 供开发测试，需要匹配的系统和本地签名。本版本未经真机测试。 |
 
-## 0.4.0 的手感变化
+## 试试手感
 
 打开同一种玩具，试试轻点、长按、拖动和突然松手。普通触屏可以用按住的时长控制力度。设备提供接触宽高或笔压时，指腹和笔尖会留下不同形状的凹痕。几个指头挤到一起时，重叠的区域会分摊压力。
 
@@ -49,7 +59,7 @@
 
 ## 第一次怎么玩
 
-1. **开始专注。** 默认专注 25 分钟、短休 5 分钟、长休 15 分钟。点时间可以修改。每四次专注后长休。切换玩具时计时继续，点小钟可暂停。
+1. **开始专注。** 默认专注 25 分钟、短休 5 分钟、长休 15 分钟。点时间可以修改。默认每完成四次专注后长休，可改轮数和是否自动休息。切换玩具时计时继续，用小钟旁的播放或暂停键控制。
 2. **听雨。** 点右上角「风景与声音」的落日图标，选「听雨竹庐」，点播放。进入「白噪音」，把白噪音调至 20% 左右，再按自己的喜好调雨声和山溪。首页「聆听」也能直接播放。首次打开环境声默认暂停。
 3. **捏一捏。** 进入「捏泥工坊」，轻敲「咔嚓咸鸭蛋」听裂响，长按让流心溢出。换「金箔蜂蜜胶」试试拉伸、滴色和撒料。按住时环境声会自动降低，松手后恢复。可在「音效」试听或单独调节五组声音。
 4. **保存搭配。** 在「搭配」中选用 8 套预设，或保存自己的组合，最多 30 套。展开「在另一台设备上用这套搭配」，点「复制当前」，将搭配码粘到另一端并点「应用搭配码」。它只带声音、音量和背景设置，照片和自定义名称都留在原设备。
@@ -68,13 +78,17 @@
 
 ## 存储和使用边界
 
+在「我的 → 偏好与备份」导出明文 JSON，换设备时读取文件、核对内容并确认替换。记录可能含手记照片，请自己保存好。工坊作品和自选背景图片不随备份转移。
+
 偏好、作品、搭配和照片都保存在本机。不同应用和浏览器各有存储空间。清理数据、移动 HTML 或切换浏览器可能导致存档不可见。应用挂起后按实际时间校准计时，系统休眠期间无法保证播放和响铃。
 
 工坊需要 WebAssembly。推荐开启 WebGL，无法使用时程序尝试较低分辨率的软件渲染。按压、黏性与开裂为交互近似。压力取决于设备输入，普通屏幕无法对手指施加反作用力。振动和声道表现因设备而异。
 
+双眼跟随默认关闭。在折叠桌钟里主动开启、同意相机授权后，程序在本地估计眼睛的位置和距离，用于改变观察视点。它无法判断你正在看哪一行字。切到后台或离开桌钟会停止取景。也可以直接拖动画面或手动调折痕、开合角度和高度。
+
 ## 从源码构建
 
-使用近期 Node.js 和 npm。仓库包含预编译的 `assets/material.wasm`。在仓库根目录运行以下命令。
+使用近期 Node.js 和 npm。仓库包含预编译的 `assets/material.wasm` 和 `assets/eyes.wasm`。在仓库根目录运行以下命令。
 
 ```sh
 npm ci
@@ -82,7 +96,9 @@ npm run build
 npm test
 ```
 
-产物是 `dist/index.html`。修改 `engine/` 中的 Rust 内核后，用装有 `wasm32-unknown-unknown` 标准库的 Rust 执行 `npm run kernel`，再构建页面。
+离线单文件是 `dist/index.html`。另外运行 `npm run site` 可构建官网及 `dist/site/play/`，用 HTTP 在本机预览，发布时以 `dist/site` 为站点根目录。离线安装需要 localhost 或 HTTPS。官网截图来自 `python tests/showcase.py publish`，更新截图需要 Playwright、Edge、Pillow 和 ffmpeg。`python tests/tour.py --publish` 用同一套示例日程渲染演示，并更新网站用的压缩版视频。
+
+重编材料内核使用 `npm run kernel`。重编视点估计内核用 `python tools/vision.py`，可追加已下载的 YuNet ONNX 路径，脚本会核对固定版本的 SHA-256。二者需要 Rust 和 `wasm32-unknown-unknown` 标准库，完成后重新构建页面。
 
 | 原生外壳 | 命令和依赖 |
 | --- | --- |
@@ -91,7 +107,7 @@ npm test
 | macOS | `python tools/macos.py`，需要 Clang 与 ld64.lld，可用 POMO_LLVM 指定工具目录。 |
 | HarmonyOS | `python tools/harmony.py --project-only` 生成 Stage 工程。去掉参数另编译 OpenHarmony HAP，需要 OHOS_BASE_SDK_HOME、26.0.0 SDK 和 hvigor。 |
 
-浏览器测试使用 Python、Playwright 和 Pillow。安装对应浏览器，或将环境变量 `POMO_ENGINE` 设为 `edge` 复用系统 Edge。运行 `python tests/environment.py`、`python tests/regression.py` 和 `python tests/desk.py edge`。另可用 `python tests/tracking.py` 查看移动指印误差和沉浸视图背景拼接。`tests/lens.py`、`tests/cleaning.py`、`tests/fastener.py` 和 `tests/draws.py` 分别检查菜单切换、刷洗、拉链和工坊绘制。更多检查见 [验收记录](docs/验收记录.md)。页面上的调试接口通过 `#lab` 启用。
+浏览器测试使用 Python、Playwright 和 Pillow。安装对应浏览器，或将环境变量 `POMO_ENGINE` 设为 `edge` 复用系统 Edge。运行 `python tests/environment.py`、`python tests/regression.py` 和 `python tests/desk.py edge`。另可用 `python tests/tracking.py` 查看移动指印误差和沉浸视图背景拼接。`tests/lens.py`、`tests/cleaning.py`、`tests/fastener.py` 和 `tests/draws.py` 分别检查菜单切换、刷洗、拉链和工坊绘制。按钮与皮肤复查用 `python tests/controls.py`、`python tests/contrast.py` 和 `python tests/festival.py`。原生包全部生成后运行 `python tests/packages.py` 比对资源。详见 [本版测试记录](docs/0.7-验收.md) 与 [早期测试记录](docs/验收记录.md)。页面上的调试接口通过 `#lab` 启用。
 
 ## 开源许可
 

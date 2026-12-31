@@ -1,4 +1,6 @@
-import { T, skin, flat, group, mesh, ball, ring, baseShadow, canvasMat, cord, V } from './graphics.js'
+import { printPin } from './enamel.js'
+import { themeAt } from './skins.js'
+import { T, color, skin, flat, group, mesh, ball, ring, baseShadow, canvasMat, cord, V } from './graphics.js'
 import { surface, tau, clamp, damp, disc, grad } from './common.js'
 import { Ground } from './ground.js'
 function lathe(root, profile, m, bulge = 0) {
@@ -34,6 +36,45 @@ function scaleRing(material, step = 1, end = 0) {
   material.uniforms.dialInk?.value.dispose()
   material.uniforms.dialInk = { value: map }
   material.defines = { TOMATO_SCALE: 1 }
+}
+function enamelPaint(material, theme) {
+  const c = surface(theme.id ? 2048 : 1, theme.id ? 224 : 1)
+  if (theme.id) {
+    c.strokeStyle = theme.print
+    c.fillStyle = theme.rim
+    c.globalAlpha = 0.74
+    c.fillRect(0, 10, 2048, 2)
+    c.fillRect(0, 202, 2048, 4)
+    c.fillRect(0, 210, 2048, 1.5)
+    c.globalAlpha = 0.96
+    for (let i = 0; i < 8; i++) {
+      const center = i * 256
+      c.save()
+      c.translate(center, 129)
+      c.scale(1, 1.02)
+      printPin(c, theme, i === 4 ? 104 : 72)
+      c.restore()
+      for (let j = 0; j < 2; j++) {
+        const x = center + 88 + j * 80
+        c.save()
+        c.translate(x, 125)
+        c.rotate(Math.PI / 4)
+        c.fillRect(-4, -4, 8, 8)
+        c.restore()
+      }
+      c.beginPath()
+      c.moveTo(center + 97, 125)
+      c.quadraticCurveTo(center + 128, 132, center + 159, 125)
+      c.lineWidth = 2
+      c.stroke()
+    }
+  }
+  const map = new T.CanvasTexture(c.canvas)
+  map.anisotropy = 4
+  map.wrapS = T.RepeatWrapping
+  material.uniforms.enamel?.value.dispose()
+  material.uniforms.enamel = { value: map }
+  material.defines = { ENAMEL_PIN: 1 }
 }
 function leaf(p, i) {
   const geo = new T.PlaneGeometry(1, 1, 22, 33),
@@ -76,8 +117,9 @@ export function Clock(e, timer, onAdjust) {
     target = 0,
     lastMinute = -1
   const current = () => timer.remaining / 60000
-  const units = () => (timer.s.dur[timer.s.mode] > 60 ? 2 : 1)
-  if (e.renderer) {
+  const units = () => (timer.length > 3600000 ? 2 : 1)
+  const spatial = !!(e.renderer || e.fold)
+  if (spatial) {
     const root = group(e.root, 0, -0.028, 0)
     root.rotation.x = 0.234
     const top = group(root)
@@ -123,6 +165,21 @@ export function Clock(e, timer, onAdjust) {
     mark.lineTo(0.06, -0.181)
     mesh(root, new T.ShapeGeometry(mark), flat('#fff6df'), 0, 0, 1.029)
     let ringKey = ''
+    let enamel = -1
+    function refreshSkin() {
+      const t = themeAt(e.skin)
+      if (t.id === enamel) return
+      enamel = t.id
+      red.uniforms.paint.value.copy(color(t.upper))
+      red.uniforms.accent.value.copy(color(t.glaze))
+      red2.uniforms.paint.value.copy(color(t.base))
+      red2.uniforms.accent.value.copy(color(t.id ? t.upper : '#ff4434'))
+      belt.material.uniforms.paint.value.copy(color(t.rim))
+      belt.material.uniforms.accent.value.copy(color(t.rim))
+      belt.material.uniforms.metal.value = t.id ? 0.44 : 0
+      belt.material.uniforms.gloss.value = t.id ? 0.73 : 0.1
+      enamelPaint(red2, t)
+    }
     for (let i = 0; i < 7; i++) leaf(top, i)
     ball(top, 0.184, 0.09, 0.18, skin('#58912f'), 0, 0.755, 0)
     cord(
@@ -138,15 +195,15 @@ export function Clock(e, timer, onAdjust) {
       24,
     )
     ball(top, 0.06, 0.041, 0.062, skin('#83b448'), -0.079, 0.968, -0.046)
-    const floor = new Ground(e, root, -0.809, 0.22)
+    const floor = e.fold ? null : new Ground(e, root, -0.809, 0.22)
     let needsRest = false
     var animate = (dt) => {
-      const end = timer.s.dur[timer.s.mode] === units() * 60 && current() > units() * 30 ? units() * 60 : 0
+      refreshSkin()
+      const end = timer.length === units() * 60 * 60000 && current() > units() * 30 ? units() * 60 : 0
       if (ringKey !== units() + ':' + end) {
         scaleRing(red, units(), end)
         ringKey = units() + ':' + end
       }
-      floor.mesh.visible = !e.fold
       const desired = 0.234 + clamp(((e.hingeAngle ?? 90) - 90) * 0.003, -0.12, 0.22)
       pitch = damp(pitch, desired, 12, dt)
       root.rotation.x = pitch
@@ -154,16 +211,17 @@ export function Clock(e, timer, onAdjust) {
       root.rotation.z = tilt
       root.position.x = -0.39 * Math.sin(tilt)
       root.position.y = -0.028 + 0.31 * Math.abs(Math.sin(tilt))
-      if (Math.abs(pitch - desired) > 0.0001 || Math.abs(tilt) > 0.002 || needsRest) floor.refresh()
+      if (floor && (Math.abs(pitch - desired) > 0.0001 || Math.abs(tilt) > 0.002 || needsRest))
+        floor.refresh()
       needsRest = Math.abs(tilt) > 0.002
     }
   }
   function change(p) {
     if (!grab || grab.id !== p.id) return
     target = -0.27 * Math.tanh(1.85 * (p.x - p.ox)) * (e.prefs.gentle ? 0.38 : 1)
-    if (grab.locked || timer.running || timer.progress > 0) return
+    if (grab.locked || timer.running || timer.progress > 0 || timer.forward) return
     const min = clamp(Math.round(grab.start - (p.x - p.ox) * 12 + (p.y - p.oy) * 4), 1, 120)
-    if (min !== timer.s.dur[timer.s.mode]) {
+    if (min !== (timer.s.mode === 0 && timer.s.custom ? timer.s.custom : timer.s.dur[timer.s.mode])) {
       onAdjust(min)
       e.sound.play('click', p.x, 0.42, 1.35)
       e.sound.buzz(1)
@@ -207,7 +265,7 @@ export function Clock(e, timer, onAdjust) {
       lastMinute = min
       animate?.(dt)
     },
-    paint: e.renderer
+    paint: spatial
       ? null
       : (c) => {
           c.save()
@@ -219,9 +277,10 @@ export function Clock(e, timer, onAdjust) {
           c.translate(-0.39 * Math.sin(tilt), -0.31 * Math.abs(Math.sin(tilt)))
           c.rotate(-tilt)
           const g = c.createRadialGradient(-0.37, -0.4, 0.04, 0, 0, 1.03)
-          g.addColorStop(0, '#ff9361')
-          g.addColorStop(0.48, '#fc5440')
-          g.addColorStop(1, '#bc2c22')
+          const t = themeAt(e.skin)
+          g.addColorStop(0, t.id ? t.glaze : '#ff9361')
+          g.addColorStop(0.48, t.id ? t.upper : '#fc5440')
+          g.addColorStop(1, t.id ? t.base : '#bc2c22')
           c.fillStyle = g
           c.beginPath()
           c.ellipse(0, 0.04, 1, 0.782, 0, 0, tau)
@@ -250,6 +309,10 @@ export function Clock(e, timer, onAdjust) {
           }
           c.fillRect(-0.957, 0.251, 1.914, 0.012)
           c.fillText('▲', 0, 0.423)
+          if (t.id) {
+            c.translate(0, 0.6)
+            printPin(c, t, 0.25)
+          }
           c.restore()
         },
   }

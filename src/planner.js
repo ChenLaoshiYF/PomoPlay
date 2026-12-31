@@ -1,1057 +1,1084 @@
-import { glyph } from './controls.js'
-import { about } from './desk.js'
-import notebookCss from './notebook.css'
-import { band, rings, windowArt, study } from './plan-art.js'
-import {
-  Headphones,
-  CircleEllipsis,
-  Eye,
-  EyeOff,
-  Inbox,
-  PanelsTopLeft,
-  Hourglass,
-  UserRound,
-  CalendarRange,
-} from 'lucide'
-import css from './planner.css'
-import { iso, pad, shift, date, monday, days, finish, streak, readPlan } from './plan-model.js'
 import {
   createElement,
-  CalendarDays,
-  CalendarCheck,
-  LayoutGrid,
-  Target,
   NotebookPen,
-  ChartColumn,
-  ChevronLeft,
+  CalendarCheck,
+  CalendarDays,
+  Timer,
+  Gamepad2,
+  Sprout,
   ChevronRight,
   Plus,
   Play,
-  Check,
+  Pause,
+  Clock3,
+  Heart,
   Trash2,
-  Search,
-  X,
-  Timer,
-  Sun,
-  Sunset,
-  Coffee,
-  Leaf,
-  RotateCcw,
-  ArrowUpRight,
+  Check,
+  ArrowLeft,
+  ArrowRight,
   Settings2,
+  FolderHeart,
 } from 'lucide'
-import { format, phases } from './timer.js'
-const icon = (i) => createElement(i).outerHTML
-const esc = (v) =>
-  String(v ?? '')
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
-const btn = (a, label, cls = '', tip = '') =>
-  `<button type="button" data-do="${a}" class="${cls}" ${tip ? 'title="' + tip + '" aria-label="' + tip + '"' : ''}>${label}</button>`
-const list = (n, fn) => Array.from({ length: n }, (_, i) => fn(i)).join('')
-const quad = ['重要且紧急', '重要不紧急', '紧急不重要', '不重要不紧急']
-const names = { task: '任务', goal: '目标', habit: '习惯', note: '笔记', count: '倒数日' }
-const nav = ['今日计划', '日程', '目标', '手记', '统计', '专注']
-const modes = [
-  ['四象限', '清单', '时间线'],
-  ['月', '周', '三日', '年'],
-  ['目标', '习惯', '倒数日'],
-  ['笔记', '心情'],
-  ['日', '周', '月', '年'],
-  ['番茄钟', '正计时'],
-]
-const kinds = ['task', 'task', 'goal', 'note', 'task']
-const key = 'pomoplay.plans1'
-export function Planner({ storage, timer, logo, open, toggle, confirmChange, sound, prefs, refresh }) {
-  document.head.appendChild(document.createElement('style')).textContent = css + notebookCss
-  const panel = document.createElement('div')
+import { icon, esc, btn, chip, list, select, check, sheetHost } from './notebook/ui.js'
+import { formKind, pagesFor, pages, tabs } from './notebook/pages.js'
+import { notebookForms } from './notebook/forms.js'
+import { room } from './notebook/room.js'
+import { parseQuick, scheduleDue, exportCalendar } from './agenda.js'
+import { iso, shift, date, pad, draft, finish, family, valid } from './plan-model.js'
+import { timelineController } from './notebook/timeline.js'
+import { overlaps, hm } from './agenda.js'
+import { tally, durationText } from './workbook.js'
+import { format } from './timer.js'
+import { command, bind, route, execute } from './actions.js'
+import { download } from './notebook/ui.js'
+import { logo } from './logo.js'
+import style from './notebook/desk.css'
+import { archive } from './notebook/backup.js'
+import { filterNotes, dayMemory } from './notebook/journal.js'
+import { exhibits, display } from './travels/index.js'
+import { recipeBook } from './notebook/routines.js'
+import { makePoster } from './notebook/poster.js'
+import { mountPlot } from './notebook/plot.js'
+import { period } from './notebook/period.js'
+import { wardrobe } from './notebook/wardrobe.js'
+const $ = (s) => document.getElementById(s)
+const names = ['当天', '全部日期', '待办', '逾期', '已完成', '回收站', '下一项', '收件箱']
+export function Planner(ctx) {
+  const {
+    book,
+    timer,
+    prefs,
+    toys,
+    stage,
+    sound,
+    app,
+    activate,
+    resetClock,
+    toggle,
+    editTime,
+    toy,
+    view,
+    world,
+  } = ctx
+  const panel = document.createElement('aside')
   panel.id = 'planner'
-  panel.hidden = true
-  panel.setAttribute('role', 'dialog')
-  panel.setAttribute('aria-label', '番茄小憩计划')
-  document.body.append(panel)
-  const find = (s) => panel.querySelector(s)
-  const entry = document.createElement('button')
-  entry.id = 'planTab'
-  entry.innerHTML = icon(CalendarCheck) + '计划'
-  document.getElementById('mainNav').prepend(entry)
-  const lane = document.createElement('button')
-  lane.id = 'todayLane'
-  document.getElementById('catalog').prepend(lane)
-  const stats = document.getElementById('stats')
-  const badge = document.createElement('button')
-  badge.id = 'taskBadge'
-  badge.hidden = true
-  stats.after(badge)
+  panel.setAttribute('aria-label', '计划与复盘')
+  panel.innerHTML =
+    '<div id="bookTop"></div><div class="pbody"><div class="pinner"></div></div><div id="bottomTools"></div>'
+  document.querySelector('main').append(panel)
+  const pbody = panel.querySelector('.pbody'),
+    inside = panel.querySelector('.pinner')
+  const peek = document.createElement('section')
+  peek.id = 'peek'
+  document.querySelector('main').append(peek)
+  const nav = $('mainNav')
+  nav.innerHTML = [
+    ['planTab', '计划', CalendarCheck, 'nav:0'],
+    ['calTab', '日历', CalendarDays, 'nav:1'],
+    ['clockTab', '专注', Timer, 'clock'],
+    ['toyTab', '解压', Gamepad2, 'toys'],
+    ['meTab', '我的', Sprout, 'mine'],
+  ]
+    .map(([id, label, i, action]) =>
+      btn(action, icon(i) + '<span>' + label + '</span>', '', label, 'id="' + id + '"'),
+    )
+    .join('')
   const notice = document.createElement('button')
   notice.id = 'planAlert'
   notice.hidden = true
+  notice.setAttribute('role', 'status')
   document.body.append(notice)
-  let db = { seq: 0, rows: [], focus: [], skin: 0 },
-    blocked = false
-  try {
-    const data = storage.getItem(key)
-    if (data) db = readPlan(data)
-  } catch {
-    blocked = true
+  const badgeStrip = document.createElement('div')
+  badgeStrip.id = 'badgeStrip'
+  $('stats').before(badgeStrip)
+  const taskBadge = document.createElement('button')
+  taskBadge.id = 'taskBadge'
+  const jot = document.createElement('button')
+  jot.id = 'jot'
+  jot.className = 'glass'
+  jot.innerHTML = icon(NotebookPen)
+  jot.title = '随手记 · J'
+  jot.setAttribute('aria-label', '随手记')
+  jot.setAttribute('aria-keyshortcuts', 'J')
+  badgeStrip.append(taskBadge, jot)
+  route(taskBadge, 'book:active')
+  route(jot, 'book:jot')
+  route($('stats'), 'book:todayStats')
+  const toyBadge = document.createElement('button')
+  toyBadge.id = 'toyBadge'
+  $('toyHead').after(toyBadge)
+  route(toyBadge, 'book:active')
+  const timeKey = document.createElement('button')
+  timeKey.id = 'timeKey'
+  timeKey.className = 'glass'
+  timeKey.title = '专注安排与正计时'
+  timeKey.setAttribute('aria-label', timeKey.title)
+  $('clockMenu').append(timeKey)
+  route(timeKey, 'book:nav:5')
+  const state = {
+    page: 0,
+    day: iso(),
+    sub: [0, 0, 0, 0, 0, 0, 0],
+    filter: 0,
+    hideDone: false,
+    query: '',
+    tag: '',
   }
-  let page = 0,
-    sub = [0, 0, 0, 0, 0, 0],
-    day = iso(),
-    filter = '当天',
-    query = '',
-    tag = '',
-    sheet = null,
-    lastMinute = '',
-    alarm,
-    previous,
-    drag,
-    hideDone = false
-  const by = (id) => db.rows.find((r) => r.id === id)
-  const live = () => db.rows.filter((r) => !r.trash)
-  const tasks = () => live().filter((r) => r.kind === 'task')
-  const active = () => by(timer.s.task)
-  const current = () => (page === 2 ? ['goal', 'habit', 'count'][sub[2]] : kinds[page] || 'task')
-  function message(text, action, ms = 4500) {
+  let alarm,
+    latest = '',
+    drag = null,
+    held = null,
+    showing = false,
+    pendingRerender = false,
+    lastPan = '',
+    capture = ''
+  const row = (id) => book.db.rows.find((t) => t.id === +id)
+  function notify(text, action, ms = 3800) {
     clearTimeout(alarm)
+    notice.classList.toggle('actionable', !!action)
     notice.textContent = text
     notice.hidden = false
-    notice.onclick = () => {
+    bind(notice, () => {
       notice.hidden = true
       action?.()
-    }
+    })
     alarm = setTimeout(() => (notice.hidden = true), ms)
   }
+  window.PomoSaved = (ok) => notify(ok ? '文件已保存' : '未保存文件')
+  const grid = timelineController(panel, {
+    row,
+    drop(t, change) {
+      if (t !== row(t.id)) return
+      const next = { ...t, ...change }
+      const collisions = overlaps(next, book.db.rows)
+      const apply = () => {
+        book.edit(() => {
+          Object.assign(t, change)
+          t.alerted = false
+          delete t.anchor
+        })
+        state.day = t.day
+        render(true)
+        undoHint('已移到 ' + t.time)
+      }
+      if (collisions.length)
+        modal(
+          '这个时段已有安排',
+          '<p>' +
+            esc(collisions.map((x) => x.title).join('、')) +
+            '</p><p>仍要移动到 ' +
+            esc(change.day + ' ' + change.time) +
+            ' 吗？</p>',
+          apply,
+          '仍然移动',
+        )
+      else apply()
+    },
+  })
+  function undoHint(label) {
+    const snapshot = book.undoStack[book.undoStack.length - 1]
+    notify(label + '　点此撤销', () => {
+      if (snapshot !== book.undoStack[book.undoStack.length - 1]) {
+        notify('已有其他修改，可从更多操作撤销')
+        return
+      }
+      book.undo()
+      render(true)
+    })
+  }
+  function positionGrid(saved) {
+    const frame = inside.querySelector('.hourBoard')
+    if (!frame) return
+    const same = saved?.id === frame.dataset.hourBoard
+    frame.scrollTop = same
+      ? saved.top
+      : (+frame.dataset.start * frame.querySelector('.dayTrack').clientHeight) / 1440
+    const selected = frame.querySelector('.dateRail .selected')
+    frame.scrollLeft = same
+      ? saved.left
+      : Math.max(
+          0,
+          (selected?.offsetLeft || 0) -
+            Math.max(50, (frame.clientWidth - (selected?.offsetWidth || 105)) / 2),
+        )
+    nowLine()
+  }
+  function nowLine() {
+    const now = new Date()
+    panel.style.setProperty('--now', (now.getHours() * 60 + now.getMinutes()) / 14.4 + '%')
+  }
+  const host = sheetHost({
+    notify,
+    changed: () => {
+      render(true)
+      ctx.refresh(true)
+    },
+  })
+  const appearance = wardrobe({ book, stage, prefs, world, host, notify })
+  const modal = host.show
+  const files = archive({ ...ctx, host, notify })
+  const forms = notebookForms({ ...ctx, state, host, notify, navigate, command, files })
+  const narrow = matchMedia('(max-width: 859px), (max-height:545px)')
+  function clearFilters() {
+    state.filter = 0
+    state.tag = state.query = ''
+    state.hideDone = false
+  }
+  function navigate(page, mode) {
+    if (!host.dismiss()) return
+    if (page !== state.page) clearFilters()
+    state.page = page
+    if (mode != null) state.sub[page] = mode
+    if (page === 5) state.sub[5] = timer.forward ? 1 : 0
+    view('book')
+    render(false)
+  }
   function today() {
-    page = 0
-    day = iso()
-    filter = '当天'
-    query = tag = ''
-    hideDone = false
-    if (panel.hidden) show()
-    else render()
+    state.day = iso()
+    clearFilters()
+    navigate(0)
   }
-  lane.onclick = today
-  function sync() {
-    const rows = tasks().filter((t) => t.day === iso())
-    const next = rows
-      .filter((t) => !t.done)
-      .sort((a, b) => a.q - b.q || (a.time || 'zz').localeCompare(b.time || 'zz'))[0]
-    lane.innerHTML = `${band}<span><strong>今日计划　${rows.filter((t) => t.done).length}/${rows.length}</strong><small>${next ? esc([next.time, next.title].filter(Boolean).join('  ')) : rows.length ? '今天的计划都完成啦' : '写下今天的第一件事'}</small></span>${icon(ChevronRight)}`
-    document.documentElement.dataset.pomoSkin = db.skin
-
-    const t = active()
-    stats.hidden = !!t
-    badge.hidden = !t
-    badge.textContent = t ? '◷  ' + t.title + '  ·  查看计划' : ''
-  }
-  function save() {
-    try {
-      if (blocked) throw Error()
-      storage.setItem(key, JSON.stringify(db))
-      if (!storage.getItem(key)) throw Error()
-    } catch {
-      message('未能写入本机，请立即从计划设置复制备份', null, 12000)
-    }
-    sync()
-  }
-  function show() {
-    if (!panel.hidden) return
-    previous = document.activeElement
-    panel.hidden = false
-    if (!prefs.gentle)
-      panel.animate?.(
-        [
-          { opacity: 0, transform: 'translateY(9px)' },
-          { opacity: 1, transform: 'none' },
-        ],
-        { duration: 185, easing: 'ease-out' },
-      )
-    document.getElementById('app').inert = true
+  function move(delta) {
+    const unit = tabs[state.page]?.[state.sub[state.page]]
+    if (unit === '月' || unit === '年' || unit === '心情')
+      state.day = shift(state.day, 0, delta * (unit === '年' ? 12 : 1))
+    else
+      state.day = shift(state.day, delta * (unit === '周' || state.page === 0 ? 7 : unit === '三日' ? 3 : 1))
+    clearFilters()
     render()
-    ;(find('.pcoverline .avatar') || find('[data-do="exit"]')).focus()
-    if (blocked) message('本机计划数据无法读取，已停止覆盖。请先备份。')
-  }
-  const clock = document.getElementById('viewport')
-  function restoreClock() {
-    if (panel.contains(clock)) document.getElementById('toyFoot').before(clock)
-  }
-  function close() {
-    restoreClock()
-    sheet = null
-    panel.hidden = true
-    document.getElementById('app').inert = false
-    if (!prefs.gentle)
-      document.getElementById('app').animate?.(
-        [
-          { opacity: 0.55, transform: 'scale(.992)' },
-          { opacity: 1, transform: 'none' },
-        ],
-        { duration: 160, easing: 'ease-out' },
-      )
-    previous?.focus({ preventScroll: true })
   }
   function back() {
-    if (panel.hidden) return false
-    if (sheet) dismiss()
-    else close()
+    if (host.open) {
+      host.dismiss()
+      return true
+    }
+    if (app.dataset.view !== 'book') return false
+    if (state.filter || state.query || state.tag) {
+      clearFilters()
+      render()
+      return true
+    }
+    if ([2, 3, 4].includes(state.page)) {
+      navigate(6)
+      return true
+    }
+    view(ctx.playing() ? 'play' : 'home')
     return true
   }
-  function locate(t) {
-    day = t.day
-    page = { task: 0, habit: 2, count: 2, goal: 2, note: 3 }[t.kind]
-    if (page === 2) sub[2] = ['goal', 'habit', 'count'].indexOf(t.kind)
-    if (page === 3) sub[3] = 0
-    filter = '当天'
-    tag = query = ''
-    hideDone = false
-    show()
-    render()
+  function updateBadge() {
+    const t = book.active
+    const progress = t ? tally(book.db.focus.filter((r) => r.id === t.id)) : ''
+    const text = esc(t?.title || timer.s.topic || '选择专注任务')
+    jot.hidden = !(timer.running || timer.progress)
+    taskBadge.innerHTML =
+      icon(t ? CalendarCheck : Plus) +
+      '<span>' +
+      text +
+      '</span>' +
+      (t ? '<b>' + progress + '/' + t.target + '</b>' : '') +
+      icon(ChevronRight)
+    toyBadge.innerHTML = icon(CalendarCheck) + '<span>' + text + '</span>' + icon(ChevronRight)
+    toyBadge.hidden = !t && !timer.s.topic
+    timeKey.innerHTML = icon(Clock3)
+    if (!t) taskBadge.title = '选择任务或新建'
+    else taskBadge.title = t.title
+    $('stats').hidden = false
   }
-  entry.onclick = show
-  badge.onclick = () => {
-    if (active()) locate(active())
-  }
-  function jump(n) {
-    day = shift(day, n)
-    filter = '当天'
-    render()
-  }
-  function move(n) {
-    const unit = modes[page][sub[page]]
-    if (unit === '月' || unit === '年') day = shift(day, 0, n * (unit === '年' ? 12 : 1))
-    else day = shift(day, n * (unit === '三日' ? 3 : unit === '周' || page === 0 ? 7 : 1))
-    render()
-  }
-  function add(q = 0) {
-    edit({
-      id: 0,
-      kind: current(),
-      q,
-      day,
-      title: '',
-      body: '',
-      time: '',
-      end: '',
-      repeat: '不重复',
-      tag,
-      logs: [],
-      steps: [],
-      checks: [],
-      mood: page === 3 && sub[3] ? '平静' : '',
-      done: '',
-      target: current() === 'habit' ? 21 : 1,
-      minutes: timer.s.dur[0],
-    })
-  }
-  const chip = (a, label, on) => btn(a, label, on ? 'selected' : '')
-  const count = (t) => db.focus.filter((f) => f.id === t.id).length
-  function row(t, full = false) {
-    const task = t.kind === 'task',
-      habit = t.kind === 'habit',
-      goal = t.kind === 'goal',
-      left = days(t.day, iso()),
-      done = habit ? t.logs.includes(iso()) : !!t.done
-    const meta = [
-      full && t.day,
-      t.time + (t.end ? '–' + t.end : ''),
-      t.tag && '#' + t.tag,
-      t.mood,
-      t.repeat !== '不重复' && t.repeat,
-      task && (count(t) || t.target > 1) && '◷ ' + count(t) + '/' + t.target,
-      habit && `连续 ${streak(t)} 天 · ${t.logs.length}/${t.target}`,
-      t.steps.length && `步骤 ${t.checks.length}/${t.steps.length}`,
-    ]
-      .filter(Boolean)
-      .join('  ·  ')
-    return `<div class="pr q${t.q} ${done ? 'checked' : ''}" data-row="${t.id}" draggable="${task && !t.trash}">
- ${!t.trash && (task || goal || habit) ? btn('done:' + t.id, done ? icon(Check) : '', 'box', done ? '取消完成' : '完成') + '' : ''}
- ${btn('edit:' + t.id, `<span>${esc(t.title)}</span>${meta ? '<small>' + esc(meta) + '</small>' : ''}${t.kind === 'note' ? '<small>' + esc(t.body.slice(0, 100)) + '</small>' : ''}`, 'prtext')}
- ${t.trash ? btn('restore:' + t.id, icon(RotateCcw), '', '恢复') + btn('purge:' + t.id, icon(Trash2), '', '永久删除') : task && !done ? btn('play:' + t.id, icon(Play), 'go', '开始专注') : t.kind === 'count' ? `<b>${left === 0 ? '今天' : (left > 0 ? '还有' : '已过') + Math.abs(left) + ' 天'}</b>` : ''}
- </div>${!t.trash && t.steps.length ? `<div class="steps">${t.steps.map((s, i) => btn('step:' + t.id + ':' + i, (t.checks.includes(i) ? '☑ ' : '☐ ') + esc(s))).join('')}</div>` : ''}`
-  }
-  function empty(label = '添加' + names[current()], q = 0, i = 0) {
-    return btn('add:' + q, icon([Sun, Leaf, Sunset, Coffee][i]) + '<span>＋ ' + label + '</span>', 'empty')
-  }
-  function dayStrip(start, n = 7) {
-    return `<div class="pweek" style="--cols:${n}">${list(n, (i) => {
-      const s = shift(start, i),
-        a = tasks().filter((t) => t.day === s && !t.done)
-      return btn(
-        'date:' + s,
-        `<small>周${'日一二三四五六'[date(s).getDay()]}</small><b>${+s.slice(-2)}</b><span>${a
-          .slice(0, 4)
-          .map((t) => ' <i class="q' + t.q + '"></i>')
-          .join('')}</span>`,
-        s === day ? 'selected' : s === iso() ? 'now' : '',
-      )
-    })}</div>`
-  }
-  function board() {
-    let rows =
-      filter === '回收站'
-        ? db.rows.filter((t) => t.trash)
-        : tasks().filter((t) =>
-            filter === '当天'
-              ? t.day === day
-              : filter === '逾期'
-                ? t.day < iso() && !t.done
-                : filter === '已完成'
-                  ? t.done
-                  : filter === '待办'
-                    ? !t.done
-                    : true,
-          )
-    rows = rows.filter(
-      (t) =>
-        (!tag || t.tag === tag) &&
-        [t.title, t.tag, t.body, ...t.steps].join(' ').toLowerCase().includes(query.toLowerCase()),
-    )
-    const done = rows.filter((t) => t.done).length
-    if (hideDone && !['回收站', '已完成'].includes(filter)) rows = rows.filter((t) => !t.done)
-    const all = filter !== '当天'
-    rows.sort(
-      (a, b) =>
-        Number(!!a.done) - Number(!!b.done) ||
-        (a.day + (a.time || 'zz')).localeCompare(b.day + (b.time || 'zz')),
-    )
-    const header =
-      (all ? '' : dayStrip(monday(day))) +
-      `<div class="ribbon">${btn('filters', esc(tag || query || (filter === '当天' ? '全部' : filter)) + icon(LayoutGrid), 'flag') + btn('hide', icon(hideDone ? EyeOff : Eye) + (hideDone ? '已隐藏' : '显示已完成'))}</div>`
-    if (!sub[0] && filter !== '回收站')
-      return (
-        header +
-        `<div class="pgrid">${[2, 0, 3, 1]
-          .map((q) => {
-            const name = quad[q]
-            const a = rows.filter((t) => t.q === q)
-            return `<div class="quad q${q}" data-q="${q}"><div class="bind">${rings}</div>${btn('add:' + q, '<i></i>' + name + '<i></i>', 'qtitle', '添加' + name + '任务')}${a.length ? a.map((t) => row(t, all)).join('') : btn('add:' + q, icon([Sun, Leaf, Sunset, Coffee][q]) + ' 添加任务', 'blank')}</div>`
-          })
-          .join('')}</div>`
-      )
-    return (
-      header +
-      (rows.length
-        ? rows
-            .map(
-              (t) =>
-                (sub[0] === 2
-                  ? `<div class="ptime">${all ? t.day + ' ' : ''}${esc(t.time || '全天')}</div>`
-                  : '') + row(t, all),
-            )
-            .join('')
-        : all
-          ? '<p>没有匹配的记录</p>'
-          : empty())
-    )
-  }
-  function calendar() {
-    const mode = sub[1],
-      prefix = day.slice(0, 7),
-      all = live().filter((t) => t.kind !== 'habit'),
-      start = mode === 1 ? monday(day) : day
-    if (mode === 3)
-      return `<div class="pyear">${list(12, (i) => {
-        const m = day.slice(0, 5) + pad(i + 1)
-        return btn(
-          'month:' + m,
-          `<strong>${i + 1} 月</strong><small>${all.filter((t) => t.day.startsWith(m)).length} 项</small><span>${list(
-            31,
-            (j) => {
-              const d = m + '-' + pad(j + 1)
-              return iso(date(d)) === d
-                ? '<em class="' + (all.some((t) => t.day === d) ? 'marked' : '') + '">' + (j + 1) + '</em>'
-                : ''
-            },
-          )}</span>`,
-          m === prefix ? 'selected' : '',
-        )
-      })}</div>`
-    if (mode)
-      return (
-        dayStrip(start, mode === 1 ? 7 : 3) +
-        list(mode === 1 ? 7 : 3, (i) => {
-          const s = shift(start, i)
-          return `<div class="pday" data-day="${s}">${btn('newday:' + s, s + '　＋')}${all
-            .filter((t) => t.day === s)
-            .sort((a, b) => a.time.localeCompare(b.time))
-            .map((t) => row(t))
-            .join('')}</div>`
-        })
-      )
-    return (
-      `<div class="pmonth">${[...'一二三四五六日'].map((x) => '<small>' + x + '</small>').join('')}${list(
-        42,
-        (i) => {
-          const s = shift(monday(prefix + '-01'), i),
-            a = all.filter((t) => t.day === s)
-          return btn(
-            'date:' + s,
-            `<b>${+s.slice(-2)}</b>${
-              a
-                .slice(0, 4)
-                .map((t) => '<em class="q' + t.q + '">' + esc(t.title) + '</em>')
-                .join('') + (a.length > 4 ? '<small>+' + (a.length - 4) + '</small>' : '')
-            }`,
-            s === day ? 'selected' : s === iso() ? 'now' : !s.startsWith(prefix) ? 'dim' : '',
-          )
-        },
-      )}</div><div class="qhead">${day}${btn('add', icon(Plus), '', '新增任务')}</div>` +
-      (all
-        .filter((t) => t.day === day)
-        .map((t) => row(t))
-        .join('') || empty())
-    )
-  }
-  function journal() {
-    const a = live()
-      .filter((t) => t.kind === current() && !(page === 3 && sub[3] && !t.mood))
-      .sort((a, b) => (page === 3 ? -1 : 1) * a.day.localeCompare(b.day))
-    return (
-      `<div class="pbar">${btn('add', '＋ 新建' + names[current()], 'selected')}${page === 2 && !sub[2] ? btn('template', '备考模板') + btn('read', '阅读模板') : ''}${current() === 'habit' ? '<small>勾选今日打卡</small>' : ''}</div>` +
-      (a.map((t) => row(t, true)).join('') || empty())
-    )
-  }
-
-  function review() {
-    const mode = sub[4],
-      start = [day, monday(day), day.slice(0, 8) + '01', day.slice(0, 5) + '01-01'][mode],
-      n = [1, 7, days(shift(start, 0, 1), start), 12][mode]
-    const end = mode === 3 ? shift(start, 0, 12) : shift(start, n)
-    const inside = (s) => s >= start && s < end
-    const a = db.focus.filter((f) => inside(f.day)),
-      done = tasks().filter((t) => inside(t.done)),
-      total = (fs) => fs.reduce((v, x) => v + x.minutes, 0)
-    const series = Array.from({ length: n }, (_, i) => {
-      const d = mode === 3 ? shift(start, 0, i).slice(0, 7) : shift(start, i)
-      return total(a.filter((f) => f.day.startsWith(d)))
-    })
-    return `<div class="metrics"><div>专注分钟<b>${total(a)}</b></div><div>番茄次数<b>${a.length}</b></div><div>完成任务<b>${done.length}</b></div></div><h3>${start} 至 ${shift(end, -1)}</h3><div class="bars">${series.map((v, i) => `<div><small>${v || ''}</small><span style="height:${(v * 120) / Math.max(...series, 1) + 2}px"></span>${mode === 3 ? i + 1 : +shift(start, i).slice(-2)}</div>`).join('')}</div><h3>专注记录</h3>${
-      a
-        .reverse()
-        .map((f) =>
-          btn(
-            'record:' + db.focus.indexOf(f),
-            esc(f.day + '　' + (by(f.id)?.title || '自由专注') + '　' + f.minutes + ' 分钟　✎'),
-            'record',
-          ),
-        )
-        .join('') || '<p>完成一次番茄钟后，记录会出现在这里。</p>'
-    }${done.map((t) => row(t, true)).join('')}`
-  }
-  let picked = 0,
-    elapsed = 0,
-    since = 0
-  function focusPage() {
-    return `<div class="pstart"><div class="focushead">${btn('nav:4', icon(NotebookPen), '', '专注记录')}${chip('mode:0', '番茄钟', !sub[5])}${chip('mode:1', '正计时', sub[5])}${btn('audio', icon(Headphones), '', '白噪音')}${btn('duration', icon(Settings2), '', '调整时长')}</div>
- ${sub[5] ? btn('zero', '重置秒表', 'pick') : btn('pick', esc(active()?.title || by(picked)?.title || '选择专注计划') + '　✎', 'pick')}
- ${btn('duration', '<b id="dial"></b>', 'dial', '设置时长')}
- ${btn('begin', sub[5] ? (since ? '暂停' : '开始计时') : timer.running ? '暂停' : timer.progress ? '继续' : timer.s.mode && !picked ? '开始' + phases[timer.s.mode] : '开始专注', 'begin')}
- ${study}<div class="suggest"><strong>常用专注</strong>${btn('exit', '去小憩 ↗')}</div><div class="presets">${['阅读 30', '学习 45', '工作 25', '写作 40', '冥想 10', '运动 20', '练琴 30', '整理 15', '复习 50'].map((x) => btn('quick:' + x.split(' ')[1], x + ' 分钟')).join('')}</div></div>`
-  }
-  function notebook() {
-    return `<div class="pcover">${band}<div class="pcoverline">${btn('exit', logo, 'avatar', '返回番茄小憩')}<label>${day.slice(0, 4)}.<br>${day.slice(5, 7)}月${day.slice(-2)}日<input type="date" aria-label="日期" value="${day}"></label>${btn('inbox', icon(Inbox), 'round', '全部待办') + btn('more', icon(CircleEllipsis), 'round', '更多操作')}</div></div>`
-  }
-  function render(keep = false) {
-    restoreClock()
-    const top = keep ? find('.pbody')?.scrollTop || 0 : 0
-    const score = live().reduce((n, t) => n + Number(!!t.done) + t.logs.length, 0) + db.focus.length
-    panel.dataset.skin = db.skin
-    panel.classList.toggle('book', page === 0)
-    panel.classList.toggle('calbook', page === 1)
-    panel.classList.toggle('focusbook', page === 5)
-
-    panel.innerHTML = `<div class="pside"><div class="pbrand">${logo}番茄小憩</div>${nav.map((s, i) => chip('nav:' + i, icon([LayoutGrid, CalendarDays, Target, NotebookPen, ChartColumn, Hourglass][i]) + s, page === i)).join('')}
- <div class="pet">${logo}<b>${['小番茄', '番茄苗', '番茄花', '丰收番茄'][Math.min(3, Math.floor(score / 10))]}</b><small>${score} 点成长 · 完成、打卡或专注 +1</small><progress value="${score % 10}" max="10"></progress></div>
- ${btn('settings', icon(Settings2) + '偏好与备份', 'pconfig')}</div>
- <div class="pcontent"><div class="ptop">${btn('exit', icon(ChevronLeft) + '小憩', '', '返回番茄小憩')}<strong>${nav[page]}</strong>${btn('settings', icon(Settings2), 'mobile', '偏好与备份')}${btn('clock', icon(Timer) + '<span id="ptimer"></span>', 'pclock')}</div>
- <div class="pbody"><div class="pinner">${page === 0 ? notebook() : page === 1 ? '<div class="calart">' + windowArt + '</div>' : ''}<div class="ptools"><div class="pdate">${btn('prev', icon(ChevronLeft), '', '上一段')}<label>${+day.slice(0, 4)} 年 ${+day.slice(5, 7)} 月<input type="date" value="${day}" aria-label="日期"></label>${btn('next', icon(ChevronRight), '', '下一段')}${btn('today', '今天', 'today')}</div>
- <div class="pswitch">${modes[page].map((s, i) => chip('mode:' + i, s, sub[page] === i)).join('')}</div></div>
- ${[board, calendar, journal, journal, review, focusPage][page]()}</div></div>
- ${page === 4 ? '' : btn('add', icon(Plus), 'padd', '新建' + names[current()])}</div>`
-    if (page === 5 && !sub[5] && !document.getElementById('app').classList.contains('playing')) {
-      const dial = find('.dial'),
-        wrap = document.createElement('div')
-      wrap.className = 'dial liveDial'
-      dial.replaceWith(wrap)
-      dial.className = 'timeLabel'
-      wrap.append(clock, dial)
+  function updateClock() {
+    const value = format(timer.remaining)
+    for (const id of ['dial', 'ptimer']) {
+      const b = $(id)
+      if (b && b.textContent !== value) b.textContent = value
     }
-    find('.pbody').scrollTop = top
-    for (const el of panel.querySelectorAll('input[type=date]'))
-      el.onchange = (e) => {
-        if (e.target.value) {
-          day = e.target.value
-          filter = '当天'
+    const mini = $('miniTransport')
+    if (mini && mini.dataset.running !== String(timer.running)) {
+      mini.innerHTML = icon(timer.running ? Pause : Play)
+      mini.setAttribute('aria-label', timer.action)
+      mini.dataset.running = timer.running
+    }
+  }
+  // Keep the selected row through a timer redraw or a phone rotation.
+  // Snap the index to a whole item even if the user flicks several at once.
+  let peekId = 0,
+    peekTarget = null
+  function prepareRoll() {
+    const roll = peek.querySelector('.peekRoll')
+    peekTarget = null
+    if (!roll) {
+      peekId = 0
+      return
+    }
+    const rows = [...roll.children],
+      counter = $('peekNumber')
+    function mark(index) {
+      if (!rows[index]) return
+      peekId = +rows[index].dataset.row
+      if (counter) counter.textContent = index + 1 + ' / ' + rows.length
+    }
+    const start = Math.max(
+      0,
+      rows.findIndex((r) => +r.dataset.row === peekId),
+    )
+    mark(start)
+    roll.scrollLeft = start * roll.clientWidth
+    roll.onscroll = () => {
+      if (roll.clientWidth && roll.isConnected) {
+        const index = roll.scrollLeft / roll.clientWidth
+        mark(Math.round(index))
+        if (peekTarget != null && Math.abs(index - peekTarget) < 0.01) peekTarget = null
+      }
+    }
+  }
+  function slide(delta) {
+    const roll = peek.querySelector('.peekRoll')
+    if (!roll?.clientWidth) return
+    const count = roll.children.length
+    const current = peekTarget ?? Math.round(roll.scrollLeft / roll.clientWidth)
+    peekTarget = (current + count + Number(delta)) % count
+    roll.scrollTo({
+      left: roll.clientWidth * peekTarget,
+      behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+    })
+  }
+  function render(keep = false, background = false) {
+    if (grid.dragging && background) return
+    grid.clear()
+    const prevGrid = inside.querySelector('.hourBoard')
+    const savedGrid =
+      keep && prevGrid
+        ? { id: prevGrid.dataset.hourBoard, top: prevGrid.scrollTop, left: prevGrid.scrollLeft }
+        : null
+    const routeName = app.dataset.view || 'home'
+    const mobile = narrow.matches
+    const page = routeName === 'home' ? 0 : state.page
+    panel.hidden = routeName !== 'book' && (routeName !== 'home' || mobile)
+    peek.hidden = routeName !== 'home' || !mobile
+    showing = routeName === 'book'
+    const index =
+      routeName === 'home'
+        ? 2
+        : routeName === 'book'
+          ? page === 0
+            ? 0
+            : page === 1
+              ? 1
+              : page === 5
+                ? 2
+                : 4
+          : 3
+    appearance.sync()
+    Array.from(nav.children).forEach((b, i) => {
+      b.classList.toggle('on', i === index)
+      b.setAttribute('aria-current', i === index ? 'page' : 'false')
+    })
+    updateBadge()
+    const prev = $('captureText')
+    if (prev) capture = prev.value
+    if (panel.hidden && peek.hidden) return
+    if (background && prev && document.activeElement === prev) {
+      pendingRerender = true
+      return
+    }
+    pendingRerender = false
+    const y = keep && lastPan === page ? pbody.scrollTop : 0
+    const selected =
+      routeName === 'home'
+        ? {
+            ...state,
+            day: iso(),
+            page: 0,
+            filter: 0,
+            tag: '',
+            query: '',
+            hideDone: false,
+            sub: [0, ...state.sub.slice(1)],
+          }
+        : state
+    const components = pagesFor(selected, book, timer, toys)
+    if (!peek.hidden) {
+      peek.innerHTML = components.miniature()
+      prepareRoll()
+      inside.replaceChildren()
+      $('bookTop').replaceChildren()
+      $('bottomTools').replaceChildren()
+      return
+    }
+    peek.replaceChildren()
+    panel.dataset.page = page
+    const secondary = [2, 3, 4].includes(page)
+    $('bookTop').innerHTML =
+      (mobile
+        ? `<div class="miniTransport">${btn('clock', logo + '<span>' + esc(book.active?.title || timer.s.topic || timer.label) + '</span><b id="ptimer">' + format(timer.remaining) + '</b>', 'miniReturn', '返回计时器')}${btn('begin', icon(timer.running ? Pause : Play), '', timer.action, 'id="miniTransport"')}</div>`
+        : '') + (secondary ? btn('mine', icon(ArrowLeft) + '我的小院', 'smallLink') : '')
+    $('bottomTools').innerHTML = !mobile && (page === 0 || page === 5) ? components.playStrip() : ''
+    const term = keep ? inside.querySelector('#diaryQuery')?.value : ''
+    inside.innerHTML = components.html()
+    if (page === 3) filterNotes(inside, book, term || '')
+    if (page === 4) mountPlot(inside)
+    const field = $('captureText')
+    if (field) {
+      field.value = capture
+      field.oninput = () => {
+        capture = field.value
+      }
+      field.onblur = () => {
+        if (pendingRerender)
+          setTimeout(() => {
+            if (pendingRerender && !host.open && document.activeElement !== field) {
+              pendingRerender = false
+              render(true)
+            }
+          }, 150)
+      }
+      field.form.onsubmit = (e) => {
+        e.preventDefault()
+        if (!field.value.trim()) {
+          field.focus()
+          return
+        }
+        const item = parseQuick(field.value, selected.day, timer.s.dur[0])
+        if (selected.filter === 7 && !item.time && item.day === selected.day && item.repeat === '不重复')
+          item.undated = true
+        if (!item.title) {
+          forms.edit(item)
+          return
+        }
+        field.value = capture = ''
+        const t = book.edit(() => book.add(item))
+        state.day = t.day
+        clearFilters()
+        if (t.undated) {
+          navigate(0, 1)
+          state.filter = 7
+          render()
+        } else if (t.day !== selected.day || selected.filter) navigate(0)
+        else render(true)
+        $('captureText')?.focus({ preventScroll: true })
+        notify('已添加「' + t.title + '」　点这里编辑', () => forms.edit(t))
+      }
+    }
+    const dayField = inside.querySelector('[aria-label="选择日期"]')
+    if (dayField)
+      dayField.onchange = () => {
+        if (dayField.value) {
+          state.day = dayField.value
+          clearFilters()
           render()
         }
       }
-    find('.pside').insertAdjacentHTML(
-      'beforeend',
-      `<div class="pnav">${btn('nav:0', glyph('plans') + '做计划', page === 0 ? 'here' : '') + btn('nav:1', glyph('calendar') + '视图', page === 1 ? 'here' : '') + btn('add', glyph('add'), 'blackplus', '添加') + btn('nav:5', glyph('timer') + '专注', page === 5 ? 'here' : '') + btn('mine', glyph('account') + '我的', page >= 2 && page < 5 ? 'here' : '')}</div>`,
-    )
-    const week = find('.pweek')
-    if (week) {
-      let start
-      week.ontouchstart = (e) => (start = e.touches[0].clientX)
-      week.ontouchend = (e) => {
-        const dx = e.changedTouches[0].clientX - start
-        if (Math.abs(dx) > 45) move(dx > 0 ? -1 : 1)
-      }
-    }
-
+    pbody.scrollTop = y
+    positionGrid(savedGrid)
+    if (!keep && lastPan !== page && !prefs.gentle)
+      inside
+        .querySelector('.pageHeading')
+        ?.animate?.([{ opacity: 0.64 }, { opacity: 1 }], { duration: 145, easing: 'ease-out' })
+    lastPan = page
     updateClock()
   }
-  function dismiss() {
-    sheet?.remove()
-    sheet = null
-    find('.pcontent').inert = find('.pside').inert = false
-  }
-  function modal(title, html, fn, ok = '保存') {
-    if (sheet) dismiss()
-    sheet = document.createElement('div')
-    sheet.className = 'psheet'
-    sheet.innerHTML = `<form><div class="qhead">${title}${btn('cancel', icon(X), '', '关闭')}</div>${html}<div class="foot">${btn('cancel', '取消')}<button class="selected">${ok}</button></div></form>`
-    panel.append(sheet)
-    find('.pcontent').inert = find('.pside').inert = true
-    const f = find('form')
-    f.onsubmit = (e) => {
-      e.preventDefault()
-      if (fn(Object.fromEntries(new FormData(f)), f) === false) return
-      dismiss()
-      save()
-      render(true)
-    }
-    f.querySelector('input,textarea,select,.foot button')?.focus()
-    return f
-  }
-  function edit(t) {
-    if (t.trash) return
-    const task = t.kind === 'task',
-      goal = t.kind === 'goal',
-      habit = t.kind === 'habit',
-      note = t.kind === 'note'
-    const input = (name, label, type = 'text', more = '') =>
-      `<label>${label}<input name="${name}" type="${type}" value="${esc(t[name])}" ${more}></label>`
-    const select = (name, label, options) =>
-      `<label>${label}<select name="${name}">${options.map((s, i) => `<option value="${name === 'q' ? i : s}" ${(name === 'q' ? i : s) === t[name] ? 'selected' : ''}>${s || '未选择'}</option>`).join('')}</select></label>`
-    const form = modal(
-      (t.id ? '编辑' : '新建') + names[t.kind],
-      input('title', '标题', 'text', 'required maxlength="160" placeholder="写下这件事…"') +
-        '<div class="pair">' +
-        input('day', goal ? '截止日期' : '日期', 'date', 'required') +
-        input('tag', '分类', 'text', 'maxlength="40" placeholder="学习、生活…"') +
-        '</div>' +
-        (task
-          ? `<div class="pair">${select('q', '优先级', quad)}${select('repeat', '重复 · 完成后生成', ['不重复', '每天', '工作日', '每周', '每月', '每年', '间隔复习'])}${input('time', '开始时间', 'time') + input('end', '结束时间', 'time') + input('minutes', '每次专注（分钟）', 'number', 'min="1" max="120" required') + input('target', '预计番茄数', 'number', 'min="1" max="9999" required')}</div><label class="rem"><input type="checkbox" name="rem" ${t.rem ? 'checked' : ''}> 开始时提醒（应用运行时有效）</label>`
-          : '') +
-        (habit ? input('target', '挑战天数', 'number', 'min="1" max="9999" required') : '') +
-        (note ? select('mood', '心情', ['', '开心', '平静', '期待', '疲惫', '焦虑', '难过']) : '') +
-        (task || goal
-          ? `<label>${goal ? '里程碑' : '子任务'} · 每行一项<textarea name="steps" rows="3">${esc(t.steps.join('\n'))}</textarea></label>`
-          : '') +
-        `<label>${note ? '正文' : '备注'}<textarea rows="${note ? 8 : 2}" name="body">${esc(t.body)}</textarea></label>${t.id ? btn('trash:' + t.id, icon(Trash2) + '移到回收站') + btn('copy:' + t.id, '复制为新项') : ''}`,
-      (d, f) => {
-        if (!d.title.trim()) {
-          f.elements.title.focus()
-          return false
-        }
-        if (d.end && d.time && d.end <= d.time) {
-          message('结束时间要晚于开始时间')
-          return false
-        }
-        if (d.rem && !d.time) {
-          message('请先设置开始时间')
-          return false
-        }
-        const steps = (d.steps || '')
-          .split('\n')
-          .map((s) => s.trim())
-          .filter(Boolean)
-        if (d.day !== t.day || d.time !== t.time || !!d.rem !== t.rem) t.alerted = false
-        if (d.day !== t.day) delete t.anchor
-        if (d.repeat !== t.repeat) t.round = 0
-        Object.assign(t, d, {
-          title: d.title.trim(),
-          tag: d.tag.trim(),
-          steps,
-          checks: steps.flatMap((s, i) => (s === t.steps[i] && t.checks.includes(i) ? [i] : [])),
-          q: Number(d.q || 0),
-          minutes: Number(d.minutes || t.minutes),
-          target: Number(d.target || 1),
-          rem: !!d.rem,
-        })
-        if (!t.id) {
-          t.id = ++db.seq
-          db.rows.push(t)
-        }
-        if (task) {
-          if (page === 5 && !timer.running && !timer.progress) {
-            picked = t.id
-            timer.reset(0)
-            timer.set(t.minutes, 0)
-            refresh(true)
-          }
-          day = t.day
-          filter = '当天'
-          query = tag = ''
-          hideDone = false
-        }
-        lastMinute = ''
-      },
-    )
-    const repeat = form.elements.repeat
-    if (repeat) {
-      const tip = document.createElement('small')
-      tip.textContent = '逐次间隔 1、2、4、7、15、30 天'
-      repeat.after(tip)
-      repeat.onchange = () => (tip.hidden = repeat.value !== '间隔复习')
-      repeat.onchange()
-    }
-  }
-  function settings() {
-    const score = live().reduce((n, t) => n + Number(!!t.done) + t.logs.length, 0) + db.focus.length
+  function menu(title, items) {
     modal(
-      '偏好与备份',
-      about +
-        `<div class="pbrand">${logo}番茄成长值　${score}</div><label>主题<select name="skin">${['番茄奶油', '青柠薄荷', '蓝莓牛乳'].map((x, i) => `<option value="${i}" ${db.skin === i ? 'selected' : ''}>${x}</option>`).join('')}</select></label><p>数据只保存在本机。跨端迁移时，请先复制下方全部文本并妥善保存。在另一台设备粘贴并勾选恢复，将替换该设备的计划和专注记录。</p><textarea name="backup" rows="5">${esc(blocked ? storage.getItem(key) : JSON.stringify(db))}</textarea>${btn('select', '全选备份文本')}<label class="rem"><input type="checkbox" name="restore"> 用以上备份替换本机计划</label>`,
-      (d) => {
-        if (d.restore) {
-          try {
-            db = readPlan(d.backup)
-            blocked = false
-            unbind()
-            lastMinute = ''
-          } catch {
-            message('备份无效，未替换数据')
-            return false
-          }
-        } else db.skin = +d.skin
-      },
+      title,
+      '<div class="menuGrid">' +
+        items.map(([k, v]) => btn(k, esc(v) + icon(ChevronRight))).join('') +
+        '</div>',
     )
   }
-  function unbind() {
-    delete timer.s.task
-    timer.save()
-    sync()
+  function openNew(kind, q = 0, extra = {}) {
+    const t = draft(app.dataset.view === 'home' ? iso() : state.day, kind, q, timer.s.dur[0])
+    if (kind === 'task' && state.filter === 7 && state.page === 0 && app.dataset.view === 'book')
+      t.undated = true
+    if (kind === 'note' && state.sub[3]) t.mood = '平静'
+    if (state.tag && app.dataset.view === 'book') t.tag = state.tag
+    forms.edit(Object.assign(t, extra))
   }
-  function act(a, id, arg) {
-    if (sheet && !['cancel', 'trash', 'copy', 'select'].includes(a)) dismiss()
-    if (a === 'mine' || a === 'more' || a === 'filters') {
-      const links =
-        a === 'mine'
-          ? ['nav:2', 'nav:3', 'nav:4', 'settings', 'exit']
-          : a === 'filters'
-            ? ['filter:0', 'filter:1', 'filter:2', 'filter:3', 'filter:4', 'filter:5', 'search']
-            : [
-                'today',
-                'prev',
-                'next',
-                'mode:0',
-                'mode:1',
-                'mode:2',
-                'search',
-                'nav:2',
-                'nav:3',
-                'nav:4',
-                'settings',
-                'exit',
-              ]
-      const labels =
-        a === 'mine'
-          ? ['目标与打卡', '笔记与心情', '统计复盘', '偏好与备份', '返回小憩']
-          : a === 'filters'
-            ? ['当天', '全部日期', '待办', '逾期', '已完成', '回收站', '搜索和分类']
-            : [
-                '回到今天',
-                '上一周',
-                '下一周',
-                '四象限',
-                '清单',
-                '时间线',
-                '搜索和分类',
-                '目标',
-                '手记',
-                '统计',
-                '设置',
-                '返回小憩',
-              ]
+  function editSeries(t) {
+    if (t.repeat === '不重复' && !t.series) return doPlan('trash', t.id, 'one')
+    const count = (s) => family(book.db, t, s).filter((r) => !r.trash).length
+    menu('将哪些计划移至回收站？', [
+      ['trashOne:' + t.id + ':one', '仅这一次'],
+      ['trashOne:' + t.id + ':future', '这次及以后（' + count('future') + '）'],
+      ['trashOne:' + t.id + ':all', '整个系列（' + count('all') + '）'],
+    ])
+  }
+  function doPlan(action, id, arg) {
+    const before = book.active
+    book.plan(action, +id, arg)
+    if (before && !book.active && !timer.progress && !timer.running) timer.detach()
+    render(true)
+    ctx.refresh(true)
+    if (action === 'done' || action === 'step' || action === 'log') sound.buzz(1)
+    if (action === 'trash') undoHint('已移入回收站')
+    if (action === 'queue') notify(book.db.queue.includes(+id) ? '已加入专注队列' : '已移出专注队列')
+  }
+  function setType(forward) {
+    if (!!forward === timer.forward) {
+      state.sub[5] = forward ? 1 : 0
+      render(true)
+      return
+    }
+    ctx.confirmChange(() => {
+      const t = book.active
+      timer.bind(t?.id, t?.minutes, forward ? 'forward' : 'pomodoro')
+      state.sub[5] = forward ? 1 : 0
+      render(true)
+      ctx.refresh(true)
+    })
+  }
+  function showActive() {
+    if (!book.active && !book.pending.length) return forms.edit(draft(iso(), 'task', 0, timer.s.dur[0]), true)
+    if (book.active) return forms.edit(book.active)
+    forms.selectTask()
+  }
+  const views = {
+    ...recipeBook({ book, state, host, timer, notify, navigate }),
+    skins: appearance.show,
+    figures: () => {
+      const current = display(book.db.settings.figure)
       modal(
-        a === 'mine' ? '我的番茄' : a === 'filters' ? '计划筛选' : '计划选项',
-        '<div class="pair">' + links.map((x, i) => btn(x, labels[i])).join('') + '</div>',
-        () => {},
-        '关闭',
-      )
-        .querySelector('.foot')
-        .remove()
-      return
-    }
-    if (a === 'inbox') {
-      filter = '待办'
-      tag = query = ''
-      render()
-      return
-    }
-    const t = by(+id)
-    if (a === 'exit') {
-      close()
-      return
-    }
-    if (a === 'audio') {
-      close()
-      open(null)
-      document.getElementById('wideMix')?.click()
-      return
-    }
-    if (a === 'pick') {
-      modal(
-        '选择专注计划',
-        '<select name="task"><option value="0">自由专注</option>' +
-          tasks()
-            .filter((t) => !t.done)
-            .map(
-              (t) =>
-                `<option value="${t.id}" ${picked === t.id ? 'selected' : ''}>${esc(t.title)} · ${t.minutes} 分钟</option>`,
+        '计时摆件',
+        '<div class="figureMenu">' +
+          exhibits
+            .map((f) =>
+              btn(
+                'figure:' + f.id,
+                '<img alt="" src="' +
+                  f.thumb +
+                  '"><span><b>' +
+                  f.name +
+                  '</b><small>' +
+                  f.text +
+                  '</small></span>' +
+                  icon(current === f ? Check : ChevronRight),
+                'figureItem',
+                '',
+                'aria-pressed="' + (current === f) + '"',
+              ),
             )
             .join('') +
-          '</select>',
-        (d) => {
-          if (timer.running || timer.progress) {
-            message('请先结束当前计时')
-            return false
-          }
-          picked = +d.task
-          if (picked) {
-            timer.reset(0)
-            timer.set(by(picked).minutes, 0)
-            refresh(true)
-          }
-        },
-        '选择',
+          '</div><small class="help">切换时保留计时，拖动摆件可旋转。正计时按照预设时长循环一程。</small>',
       )
-      return
-    }
-    if (a === 'zero') {
-      elapsed = since = 0
+    },
+    figure: (id) => {
+      const actual = display(id)
+      if (actual.id !== display(book.db.settings.figure).id)
+        book.edit((db) => (db.settings.figure = actual.id), ['settings'])
+      ctx.clock()
+      notify(actual.name + '　' + (actual.create ? '拖动旋转，轻点回正' : '左右拨动表盘'))
+    },
+    slide,
+    peekToday: today,
+    nav: (id) => navigate(+id),
+    mine: () => navigate(6),
+    today: () => {
+      state.day = iso()
+      clearFilters()
       render()
-      return
-    }
-    if (a === 'duration') {
-      if (sub[5]) return
-      const mode = timer.s.mode
-      modal(
-        phases[mode] + '时长',
-        '<label>' +
-          phases[mode] +
-          '（分钟）<input type="number" name="minutes" min="1" max="120" required value="' +
-          timer.s.dur[mode] +
-          '"></label>',
-        (d) => {
-          if (timer.running || timer.progress || timer.s.mode !== mode) {
-            message('请先结束当前计时')
-            return false
-          }
-          picked = 0
-          timer.set(+d.minutes, mode)
-          refresh(true)
-        },
-      )
-      return
-    }
-    if (a === 'quick') {
-      close()
-      open(null)
-      confirmChange(() => {
-        unbind()
-        timer.reset(0)
-        timer.set(+id, 0)
-        toggle()
-      })
-      return
-    }
-    if (a === 'begin') {
-      if (sub[5]) {
-        if (since) {
-          elapsed += Date.now() - since
-          since = 0
-        } else since = Date.now()
-        render()
-        return
-      }
-      if (picked && !timer.s.mode && !timer.running && !timer.progress && by(picked))
-        return act('play', picked, 'current')
-      toggle()
+    },
+    mode: (id) => {
+      if (state.page === 5) return setType(+id === 1)
+      state.sub[state.page] = +id
       render()
-      return
-    }
-
-    if (a === 'clock') {
-      close()
-      open(null)
-      return
-    }
-    if (a === 'record') {
-      const record = db.focus[+id]
-      const choices = db.rows.filter((t) => t.kind === 'task' && (!t.trash || t.id === record.id))
-      modal(
-        '编辑专注记录',
-        `<label>关联任务<select name="task"><option value="0">自由专注</option>${choices.map((t) => `<option value="${t.id}" ${record.id === t.id ? 'selected' : ''}>${esc(t.title)} · ${t.day}</option>`).join('')}</select></label><label>日期<input name="day" type="date" required value="${record.day}"></label><label>时长（分钟）<input name="min" type="number" min="1" max="120" value="${record.minutes}" required></label><small>仅修订计划统计，首页计时器保留实际完成量。</small>`,
-        (d) => {
-          record.day = d.day
-          record.minutes = +d.min
-          record.id = +d.task
-        },
-      )
-      return
-    }
-    if (a === 'settings') {
-      settings()
-      return
-    }
-    if (a === 'select') {
-      find('[name=backup]').select()
-      return
-    }
-    if (a === 'cancel') {
-      dismiss()
-      return
-    }
-    if (a === 'add') {
-      if (page === 4) {
-        page = 0
-        render()
-      }
-      add(+id || 0)
-      return
-    }
-    if (a === 'newday') {
-      day = id
+    },
+    prev: () => move(-1),
+    next: () => move(1),
+    month: (m) => {
+      state.day = m + '-01'
+      navigate(1, 0)
+    },
+    date: (id) => {
+      state.day = id
+      clearFilters()
+      render(true)
+      if (state.page === 1 && state.sub[1] === 0)
+        inside.querySelector('.selectedDay')?.scrollIntoView({ block: 'nearest' })
+    },
+    weekBasis: (k) => {
+      state.trailing = k === 'trailing'
+      render(true)
+    },
+    scheduleView: (k) => {
+      state.asList = k === 'list'
+      render(true)
+    },
+    slot: (d, minute) => openNew('task', 1, { day: d, time: hm(+minute) }),
+    queueView: () => {
+      navigate(0, 1)
+      state.filter = 6
       render()
-      add()
-      return
-    }
-    if (a === 'edit') {
-      edit(t)
-      return
-    }
-    if (a === 'copy') {
-      edit({ ...t, id: 0, done: '', logs: [], checks: [], next: null, alerted: false })
-      return
-    }
-    if (a === 'search') {
+    },
+    up: (id) => doPlan('up', id),
+    down: (id) => doPlan('down', id),
+    newday: (id) => {
+      state.day = id
+      openNew('task')
+    },
+    filter: (id) => {
+      state.filter = +id
+      state.tag = state.query = ''
+      render()
+    },
+    hide: () => {
+      state.hideDone = !state.hideDone
+      render(true)
+    },
+    inbox: () => {
+      const back = state.filter === 7 && app.dataset.view === 'book' && state.page === 0
+      if (back) return today()
+      navigate(0, 1)
+      clearFilters()
+      state.filter = 7
+      render()
+    },
+    assign: (id, offset) => {
+      doPlan('move', id, shift(iso(), +offset || 0))
+      undoHint('已安排到' + (offset ? '明天' : '今天'))
+    },
+    filters: () =>
+      menu('筛选任务', [
+        ...names.map((x, i) => ['filter:' + i, x]),
+        ['hide', state.hideDone ? '显示已完成' : '隐藏已完成'],
+        ['search', '搜索和分类'],
+      ]),
+    more: () =>
+      menu('计划选项', [
+        ['prev', '上一周'],
+        ['next', '下一周'],
+        ['today', '回到今天'],
+        ['mode:0', '四象限'],
+        ['mode:1', '清单'],
+        ['mode:2', '时间线'],
+        ['arrange', '自动排程'],
+        ['bulk', '批量添加'],
+        ['templates', '计划模板'],
+        ['inbox', '收件箱'],
+        ['undo', '撤销'],
+        ['redo', '重做'],
+        ['nav:2', '目标与习惯'],
+        ['nav:3', '手记'],
+        ['nav:4', '统计复盘'],
+        ['settings', '偏好与备份'],
+      ]),
+    search: () =>
       modal(
-        '搜索和分类',
-        `<label>标题、备注、子任务<input name="query" value="${esc(query)}"></label><label>分类<select name="tag"><option value="">全部分类</option>${[
-          ...new Set(
-            live()
-              .map((t) => t.tag)
-              .filter(Boolean),
+        '搜索计划',
+        '<label>标题、备注、分类、子任务<input name="query" type="search" autofocus value="' +
+          esc(state.query) +
+          '"></label>' +
+          select(
+            'tag',
+            '分类',
+            [['', '全部分类'], ...new Set(book.db.rows.filter((t) => !t.trash && t.tag).map((t) => t.tag))],
+            state.tag,
           ),
-        ]
-          .map((x) => `<option ${tag === x ? 'selected' : ''}>${esc(x)}</option>`)
-          .join('')}</select></label>`,
         (d) => {
-          query = d.query.trim()
-          tag = d.tag
-          filter = '全部'
-          hideDone = false
+          state.tag = d.tag
+          state.query = d.query.trim()
+          state.filter = 1
+          state.hideDone = false
         },
         '搜索',
-      )
-      return
-    }
-    if (a === 'play') {
-      close()
-      open(null)
-      confirmChange(() => {
-        timer.reset(0)
-        timer.set(arg === 'current' ? timer.s.dur[0] : t.minutes, 0)
-        timer.s.task = t.id
-        toggle()
-        sync()
-      })
-      return
-    }
-    if (a === 'prev' || a === 'next') {
-      move(a === 'prev' ? -1 : 1)
-      return
-    }
-    if (a === 'template' || a === 'read') {
-      add()
-      find('[name=title]').value = a === 'read' ? '读完一本书' : '备考计划'
-      find('[name=steps]').value =
-        a === 'read' ? '选书并分章节\n完成精读\n写读书笔记' : '梳理考纲\n分章节练习\n限时模拟\n复盘错题'
-      return
-    }
-    if (a === 'purge') {
+      ),
+    add: (id) => openNew(formKind(state.page, state.sub[state.page]), +id || 0),
+    active: showActive,
+    pick: forms.selectTask,
+    edit: (id) => forms.edit(row(id)),
+    copy: (id) =>
+      forms.edit({
+        ...row(id),
+        id: 0,
+        logs: [],
+        checks: [],
+        done: '',
+        next: null,
+        series: undefined,
+        alerted: false,
+        round: 0,
+      }),
+    trash: (id) => editSeries(row(id)),
+    trashOne: (id, scope) => doPlan('trash', id, scope),
+    queue: (id) => doPlan('queue', id),
+    first: (id) => doPlan('first', id),
+    done: (id) => doPlan('done', id),
+    log: (id, date) => doPlan('done', id, date),
+    step: (id, n) => doPlan('step', id, +n),
+    restore: (id) => doPlan('restore', id),
+    purge: (id) =>
+      modal('永久删除？', '<p>仅删除回收站中的这条记录。</p>', () => doPlan('purge', id), '确认删除'),
+    split: (id) => {
+      const t = row(id)
+      if (!t.steps.length) {
+        notify('请先写下里程碑')
+        return forms.edit(t)
+      }
       modal(
-        '永久删除？',
-        '<p>删除后无法恢复。</p>',
+        '将里程碑拆成任务',
+        '<p>从今天起到截止日，按顺序安排未完成的步骤，已安排的步骤会跳过。</p><ol>' +
+          t.steps.map((x) => '<li>' + esc(x) + '</li>').join('') +
+          '</ol>',
         () => {
-          db.rows = db.rows.filter((x) => x !== t)
+          doPlan('split', id)
+          state.day = iso()
+          state.page = 0
+          clearFilters()
+          state.filter = 2
+          state.sub[0] = 1
         },
-        '永久删除',
+        '拆分到计划',
       )
+    },
+    undo: () => {
+      notify(book.undo() ? '已撤销　点击重做' : '没有可撤销的修改', () => {
+        book.undo(true)
+        render(true)
+      })
+      render(true)
+    },
+    redo: () => {
+      notify(book.undo(true) ? '已重做' : '没有可重做的修改')
+      render(true)
+    },
+    todayStats: () => {
+      state.day = iso()
+      navigate(4, 0)
+    },
+    jot: forms.jot,
+    bulk: forms.bulk,
+    arrange: forms.schedule,
+    settings: forms.settings,
+    pet: forms.pet,
+    ical: forms.calendar,
+    ritual: forms.ritual,
+    reviewDay: forms.endOfDay,
+    template: () =>
+      openNew('goal', 1, {
+        title: '备考计划',
+        steps: ['梳理考纲', '分章节练习', '限时模拟', '复盘错题'],
+        day: shift(iso(), 28),
+      }),
+    read: () =>
+      openNew('goal', 1, {
+        title: '读完一本书',
+        steps: ['选书并分章节', '完成精读', '写读书笔记'],
+        day: shift(iso(), 14),
+      }),
+    templateRun: () =>
+      openNew('goal', 1, {
+        title: '开始跑步',
+        steps: ['确定路线', '快走热身', '跑走交替', '轻松跑两公里'],
+        day: shift(iso(), 14),
+      }),
+    challenge: () =>
+      openNew('habit', 1, { title: '每天专心读书 20 分钟', minutes: 20, target: 21, day: iso() }),
+    journal: () => openNew('note', 1, dayMemory(book.db, iso(), toys)),
+    memory: () => openNew('note', 1, dayMemory(book.db, state.day, toys)),
+    dayStats: () => navigate(4, 0),
+    gratitude: () =>
+      openNew('note', 1, {
+        title: '三件小事',
+        mood: '开心',
+        body: '今天让我开心的是\n\n想感谢的人\n\n想记住的瞬间\n',
+        day: iso(),
+      }),
+    addRecord: () => forms.record(-1),
+    record: (id) => forms.record(+id),
+    removeRecord: (id) =>
+      modal(
+        '删除专注记录？',
+        '<p>只更新复盘数据和成长值。</p>',
+        () => book.edit((db) => db.focus.splice(+id, 1), ['focus']),
+        '删除',
+      ),
+    period: (d) => {
+      state.day = d.length === 7 ? d + '-01' : d
+      state.sub[4] = d.length === 7 ? 2 : 0
+      render()
+    },
+    hour: (id) => {
+      const a = book.db.focus.filter((f) => f.day === state.day && +(f.time || '00').slice(0, 2) === +id)
+      notify(+id + ' 时　' + a.length + ' 条记录，共 ' + durationText(a))
+    },
+    toys: () => view('toys'),
+    toy: (id) => toy(id),
+    petPlay: () => room({ book, host, sound, timer, prefs }),
+    clock: () => ctx.clock(),
+    exit: () => view(ctx.playing() ? 'play' : 'home'),
+    audio: () => world.show(1),
+    system: () => ctx.settings(),
+    type: (k) => setType(k === 'forward'),
+    duration: () => editTime(),
+    begin: () => {
+      toggle()
+      render(true)
+    },
+    finishForward: () => {
+      if (!timer.finishForward()) notify('先计时一秒再记录')
+      else notify('已加入专注记录')
+      render(true)
+      ctx.refresh(true)
+    },
+    play: (id) => activate(row(id)),
+    quick: (n, label) => activate(null, +n, label),
+    download: files.download,
+    select: () => host.form?.elements.backup.select(),
+    exportICS: () => download('PomoPlay-' + iso() + '.ics', exportCalendar(book.db.rows), 'text/calendar'),
+    makePoster: () => makePoster(host, book.db, state),
+    exportStats: () => {
+      const { records, start, end } = period(book.db, state.day, state.sub[4], state.trailing)
+      const values = [
+        ['日期', '时间', '任务', '种类', '分钟', '休息分钟', '暂停次数'],
+        ...records.map((r) => [
+          r.day,
+          r.time,
+          row(r.id)?.title || r.title,
+          r.kind === 'forward' ? '正计时' : '番茄钟',
+          r.seconds ? +(r.seconds / 60).toFixed(4) : r.minutes,
+          r.breakMinutes || 0,
+          r.interruptions || 0,
+        ]),
+      ]
+      download(
+        'PomoPlay-' + start + '-' + shift(end, -1) + '.csv',
+        '\uFEFF' +
+          values
+            .map((v) =>
+              v
+                .map(
+                  (x) =>
+                    '"' +
+                    String(x ?? '')
+                      .replace(/^\s*[=+@-]/, "'$&")
+                      .replaceAll('"', '""') +
+                    '"',
+                )
+                .join(','),
+            )
+            .join('\r\n'),
+        'text/csv',
+      )
+    },
+  }
+
+  const keepSheet = new Set(['select', 'download', 'exportICS'])
+  command('book', (action, ...args) => {
+    if (action !== 'select' && action !== 'download') notice.hidden = true
+    if (action === 'cancel') {
+      host.dismiss()
       return
     }
-    if (a === 'trash') {
-      if (picked === t.id) picked = 0
-      dismiss()
-      t.trash = true
-      if (t === active()) unbind()
-      message('已移到回收站 · 点击撤销', () => {
-        t.trash = false
-        save()
-        render()
-      })
-    }
-    if (a === 'restore') t.trash = false
-    if (a === 'step') {
-      const i = +arg
-      t.checks = t.checks.includes(i) ? t.checks.filter((x) => x !== i) : [...t.checks, i]
-    }
-    if (a === 'done') {
-      if (t.kind === 'habit') {
-        const d = iso()
-        t.logs = t.logs.includes(d) ? t.logs.filter((s) => s !== d) : [...t.logs, d]
-        if (t.logs.length === t.target) message('挑战达成！')
-      } else finish(db, t)
-      sound.buzz(1)
-    }
-    if (a === 'nav') {
-      page = +id
-      filter = '当天'
-      tag = query = ''
-    }
-    if (a === 'date' || a === 'today') {
-      day = id || iso()
-      filter = '当天'
-      tag = query = ''
-      if (page === 1 && !sub[1]) {
-        render()
-        find('.pinner .qhead')?.scrollIntoView({ block: 'nearest' })
+    if (!Object.prototype.hasOwnProperty.call(views, action)) throw Error('计划指令不存在 ' + action)
+    if (host.open && !keepSheet.has(action) && !host.dismiss()) return
+    if (
+      app.dataset.view === 'home' &&
+      !['clock', 'mine', 'nav', 'toys', 'toy', 'active', 'play', 'ritual', 'begin'].includes(action)
+    ) {
+      if (action === 'add') {
+        openNew('task', +args[0] || 0)
         return
       }
+      if (
+        [
+          'date',
+          'filters',
+          'search',
+          'more',
+          'mode',
+          'prev',
+          'next',
+          'reviewDay',
+          'bulk',
+          'arrange',
+          'filter',
+          'templates',
+        ].includes(action)
+      )
+        today()
     }
-    if (a === 'month') {
-      day = id + '-01'
-      sub[1] = 0
-    }
-    if (a === 'mode') sub[page] = +id
-    if (a === 'filter') {
-      filter = ['当天', '全部', '待办', '逾期', '已完成', '回收站'][+id]
-      tag = query = ''
-    }
-    if (a === 'hide') hideDone = !hideDone
-    if (['done', 'trash', 'restore', 'step'].includes(a)) {
-      save()
-      render(true)
-    } else render()
-  }
-  panel.onclick = (e) => {
-    const b = e.target.closest('[data-do]')
-    if (b) act(...b.dataset.do.split(':'))
-    else if (e.target === sheet) dismiss()
-  }
-  panel.onkeydown = (e) => {
-    if (e.key === 'Escape') {
-      e.preventDefault()
-      back()
-    }
+    return views[action](...args)
+  })
+  function moveTask(t, target) {
+    if (!t || !target) return
+    const q = target.dataset.q,
+      day = target.dataset.day
+    book.edit((db) => {
+      if (day && valid(day)) {
+        t.day = day
+        t.undated = false
+        t.alerted = false
+        delete t.anchor
+      }
+      if (q !== undefined) t.q = +q
+    })
+    render(true)
+    undoHint('已移动')
   }
   panel.ondragstart = (e) => {
-    drag = by(+e.target.closest('[data-row]')?.dataset.row)
+    const t = row(e.target.closest('[data-row]')?.dataset.row)
+    if (!t || t.kind !== 'task' || t.trash) return
+    drag = t
+    e.dataTransfer.setData('text/plain', String(t.id))
+    e.dataTransfer.effectAllowed = 'move'
   }
   panel.ondragover = (e) => {
     if (drag && e.target.closest('[data-q],[data-day]')) e.preventDefault()
   }
   panel.ondrop = (e) => {
-    const z = e.target.closest('[data-q],[data-day]')
-    if (!z || !drag) return
+    if (!drag) return
     e.preventDefault()
-    if (z.dataset.day) {
-      drag.day = z.dataset.day
-      drag.alerted = false
-      lastMinute = ''
-      delete drag.anchor
-    } else drag.q = +z.dataset.q
-    const before = by(+e.target.closest('[data-row]')?.dataset.row)
-    if (before && drag !== before) {
-      db.rows.splice(db.rows.indexOf(drag), 1)
-      db.rows.splice(db.rows.indexOf(before), 0, drag)
-    }
+    moveTask(drag, e.target.closest('[data-q],[data-day]'))
     drag = null
-    save()
-    render(true)
   }
   panel.ondragend = () => (drag = null)
-  function updateClock() {
-    const dial = find('#dial')
-    if (dial) {
-      const v = sub[5] ? format(elapsed + (since ? Date.now() - since : 0)) : format(timer.remaining)
-      if (dial.textContent !== v) dial.textContent = v
-    }
-    const el = find('#ptimer')
-    if (el) {
-      const v = phases[timer.s.mode] + ' ' + format(timer.remaining)
-      if (el.textContent !== v) el.textContent = v
-    }
+  let startX = 0,
+    startY = 0,
+    delayed
+  function clearHold() {
+    clearTimeout(delayed)
+    held?.node.classList.remove('picked')
+    held = null
+    panel.querySelector('.overDrop')?.classList.remove('overDrop')
+  }
+  panel.addEventListener('pointerdown', (e) => {
+    if (!e.isPrimary || e.pointerType === 'mouse') return
+    startX = e.clientX
+    startY = e.clientY
+    const node = e.target.closest('.quad [draggable="true"]')
+    clearHold()
+    if (node && e.target.closest('.prtext'))
+      delayed = setTimeout(() => {
+        if (!node.isConnected) return
+        held = { t: row(node.dataset.row), node }
+        node.classList.add('picked')
+        sound.buzz(1)
+      }, 370)
+  })
+  panel.addEventListener(
+    'touchmove',
+    (e) => {
+      const pt = e.touches[0]
+      if (!held) {
+        if (Math.hypot(pt.clientX - startX, pt.clientY - startY) > 10) clearTimeout(delayed)
+        return
+      }
+      if (e.cancelable) e.preventDefault()
+      const drop = document.elementFromPoint(pt.clientX, pt.clientY)?.closest('[data-q],[data-day]')
+      held.target = drop
+      panel.querySelector('.overDrop')?.classList.remove('overDrop')
+      drop?.classList.add('overDrop')
+    },
+    { passive: false },
+  )
+  panel.addEventListener(
+    'touchend',
+    (e) => {
+      if (held) {
+        if (e.cancelable) e.preventDefault()
+        moveTask(held.t, held.target)
+      } else if (e.target.closest('.week')) {
+        const pt = e.changedTouches[0],
+          dx = pt.clientX - startX
+        if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(pt.clientY - startY) * 1.5) {
+          if (e.cancelable) e.preventDefault()
+          if (app.dataset.view === 'home') today()
+          move(dx > 0 ? -1 : 1)
+        }
+      }
+      clearHold()
+    },
+    { passive: false },
+  )
+  panel.addEventListener('touchcancel', clearHold)
+  panel.oncontextmenu = (e) => {
+    if (e.target.closest('.quad .prtext')) e.preventDefault()
   }
   function tick() {
-    if (!panel.hidden) updateClock()
+    updateClock()
     const now = new Date(),
       stamp = iso(now) + 'T' + pad(now.getHours()) + ':' + pad(now.getMinutes())
-    if (lastMinute === stamp) return
-    if (lastMinute && lastMinute.slice(0, 10) !== iso(now) && day === lastMinute.slice(0, 10) && !sheet) {
-      day = iso(now)
-      if (!panel.hidden) render()
+    if (stamp === latest) return
+    if (latest && stamp.slice(0, 10) !== latest.slice(0, 10) && !host.open) {
+      if (state.day === latest.slice(0, 10)) state.day = iso(now)
+      render(true)
     }
-    if (lastMinute.slice(0, 10) !== stamp.slice(0, 10)) sync()
-    lastMinute = stamp
-    const due = tasks().filter(
-      (t) => !t.done && t.time && t.rem && !t.alerted && t.day === iso(now) && t.day + 'T' + t.time <= stamp,
-    )
+    latest = stamp
+    nowLine()
+    const due = book.pending.filter((t) => {
+      const ms = scheduleDue(t)
+      return !t.alerted && ms <= now.getTime() && ms > now.getTime() - 86400000
+    })
     if (!due.length) return
     due.forEach((t) => (t.alerted = true))
-    save()
-    message(
-      '到时间了 · ' + due.map((t) => t.title).join('、'),
+    book.commit('alert')
+    notify(
+      '到时间了　' + due.map((t) => t.title).join('、'),
       () => {
-        if (!sheet) locate(due[0])
+        if (!host.open) forms.edit(due[0])
       },
       15000,
     )
     if (prefs.alarm) {
-      sound.play('metal', 0, 0.6, 0.84, true)
+      sound.play('metal', 0, 0.52, 0.8, true)
       sound.buzz(2)
     }
   }
-  sync()
+  function sync() {
+    if (book.problem) notify(book.problem, () => forms.settings(), 18000)
+    appearance.sync()
+    latest = ''
+    if (!host.open) render(true, true)
+  }
+  narrow.addEventListener?.('change', () => render(true))
+  book.subscribe((why, event) => {
+    if (why === 'external' && event?.changed && host.open) host.changedElsewhere()
+    if (why === 'timer' && !book.problem) {
+      updateBadge()
+      if (!panel.hidden && (state.page === 5 || book.active)) render(true, true)
+    } else sync()
+  })
   return {
-    show,
-    canFold: () => !panel.hidden && !sheet && page === 5 && !sub[5] && !picked,
-    today,
-    activeTitle: () => active()?.title || '',
-    tick,
+    accepts: (key) => key === 'cancel' || Object.hasOwn(views, key),
     back,
-    unbind,
-    get shown() {
-      return !panel.hidden
+    render,
+    sync,
+    tick,
+    notify,
+    today,
+    show: () => navigate(state.page),
+    navigate,
+    action: (a, ...v) => execute('book', a, ...v),
+    activeTitle: () => book.active?.title || timer.s.topic || '',
+    canFold: () => !host.open,
+    unbind: () => timer.detach(),
+    complete: (event) => {
+      if (event.kind === 'forward') return
+      if (event.mode === 0 && event.task) {
+        const t = row(event.task)
+        if (t)
+          notify(
+            t.title +
+              '　已专注 ' +
+              tally(book.db.focus.filter((f) => f.id === t.id)) +
+              ' / ' +
+              t.target +
+              ' 次',
+            () => {
+              if (!host.open) forms.edit(t)
+            },
+          )
+      }
     },
-    complete(e) {
-      if (e.mode !== 0) return
-      const t = active()
-      db.focus.push({ id: t?.id || 0, day: iso(new Date(e.at)), minutes: timer.s.dur[0] })
-      unbind()
-      save()
-      picked = 0
-      if (!panel.hidden && !sheet) render(true)
-      if (t)
-        message(t.title + ' · 已专注 ' + count(t) + '/' + t.target + ' 次', () => {
-          if (!sheet) locate(t)
-        })
+    mount() {
+      document.head.appendChild(document.createElement('style')).textContent = style
+      render()
+      if (book.problem) notify(book.problem, () => forms.settings(), 18000)
+    },
+    get modal() {
+      return host.open
+    },
+    get shown() {
+      return showing
+    },
+    get state() {
+      return state
     },
   }
 }

@@ -8,6 +8,9 @@
 *.wasm binary
 *.gif binary
 *.mp4 binary
-# Preserve the two verbatim build inputs when archiving and checking out.
+# Preserve verbatim HTML, embedded CSS text and license bytes across checkouts.
 src/index.html -text whitespace=cr-at-eol
 THIRD_PARTY_NOTICES.txt -text whitespace=-trailing-space
+src/notebook/wardrobe.css -text whitespace=cr-at-eol
+src/studio/panel.css -text whitespace=cr-at-eol
+assets/fonts/*-OFL.txt -text whitespace=cr-at-eol

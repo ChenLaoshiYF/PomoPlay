@@ -24,10 +24,11 @@ advance=max(f['hmtx'][g][0] for g in digits)
 for g in digits:
     width,left=f['hmtx'][g]
     f['hmtx'][g]=(advance,left+round((advance-width)/2))
-export(f,'TomatoDial','0123456789:PomoPlay')
+export(f,'TomatoDial','0123456789:.,-–—/ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz')
 if len(sys.argv)>2:
     source=Path(sys.argv[2])
     assert hashlib.sha256(source.read_bytes()).hexdigest()=='6d30174e433f33c582f6dc2e221aea0d53ca70f2f6ee12929bb60577bb24cc73'
     text=''.join(p.read_text('utf8') for p in (root/'src').rglob('*') if p.suffix in ['.js','.html','.css'])
+    text+=(root/'site/index.html').read_text('utf8')+(root/'site/site.js').read_text('utf8')
     chars=''.join(sorted(set(re.findall('[一-龥，。！？、（）]',text))))
     export(TTFont(source),'TomatoPen',chars)

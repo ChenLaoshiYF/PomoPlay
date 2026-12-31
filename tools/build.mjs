@@ -2,7 +2,17 @@ import { build } from 'esbuild'
 import fs from 'node:fs'
 import { createHash } from 'node:crypto'
 const read = (f) => fs.readFileSync(f, 'utf8')
+const camera = await build({
+  entryPoints: ['src/eyes/worker.js'],
+  bundle: true,
+  minify: true,
+  write: false,
+  target: ['chrome80', 'safari14'],
+  loader: { '.wasm': 'binary' },
+  legalComments: 'none',
+})
 const pack = await build({
+  define: { POMO_EYE_WORKER: JSON.stringify(camera.outputFiles[0].text) },
   entryPoints: ['src/app.js'],
   bundle: true,
   minify: true,

@@ -1,0 +1,10 @@
+4aef04a1390b91869abef45164e915ea3407d2e03b159c44d003cb9443c27e93  androidx.window:window:1.3.0:aar
+d41b0e3e17efe85b426069a19dab0777ac24222edebced1d6747b2ff2e123c61  androidx.window:window-java:1.3.0:aar
+3100854b2dc0de5c4d88b47e1c5db30801770c821dca28189443b7624f4008ae  androidx.window.extensions.core:core:1.0.0:aar
+e36b8e4b8393a4adc74e3d4ab22ad5a36396f0cea2e40b5734eae14937dfd224  androidx.annotation:annotation-jvm:1.7.0:jar
+48c64a15ec3eb11bfb33339e5ceb70ec7f821bd2dfa2eb8675ebd5353317e792  androidx.core:core:1.8.0:aar
+632a0e5407461de774409352940e292a291037724207a787820c77daf7d33b72  androidx.collection:collection:1.1.0:jar
+03a5c3965cc37051128e64e46748e394b6bd4c97fa81c6de6fc72bfd44e3421b  org.jetbrains.kotlin:kotlin-stdlib:1.8.22:jar
+59fffb26bee12c32dadcfa5d420c2a7db85d3253518128b170efda726613256d  org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3:jar
+1ab3acc38f3e7355c4f9d1ec62107a46fa73c899f3070d055e5d4373dfe67e12  org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:1.7.3:jar
+7b0f19724082cbfcbc66e5abea2b9bc92cf08a1ea11e191933ed43801eb3cd05  org.jetbrains:annotations:23.0.0:jar

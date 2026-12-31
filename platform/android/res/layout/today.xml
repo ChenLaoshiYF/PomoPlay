@@ -1,0 +1,34 @@
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+ android:id="@+id/widget" android:layout_width="match_parent" android:layout_height="match_parent">
+ <ImageView android:id="@+id/panelFill" android:layout_width="match_parent" android:layout_height="match_parent"
+  android:src="@drawable/widget_panel" android:scaleType="fitXY" android:importantForAccessibility="no"/>
+ <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center_vertical" android:orientation="vertical"
+  android:paddingStart="14dp" android:paddingEnd="12dp" android:paddingTop="7dp" android:paddingBottom="6dp">
+  <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:gravity="center_vertical">
+   <ImageView android:layout_width="42dp" android:layout_height="42dp" android:src="@drawable/icon" android:contentDescription="番茄小憩"/>
+   <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:paddingStart="7dp" android:orientation="vertical">
+    <TextView android:id="@+id/phase" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="专注" android:textSize="12sp" android:textColor="#b33b25"/>
+    <Chronometer android:id="@+id/counter" android:layout_width="wrap_content" android:layout_height="wrap_content" android:visibility="gone" android:textSize="26sp" android:maxLines="1" android:textStyle="bold" android:textColor="#3a302a"/>
+    <TextView android:id="@+id/staticTime" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="25:00" android:maxLines="1" android:textSize="26sp" android:textStyle="bold" android:textColor="#3a302a"/>
+   </LinearLayout>
+   <TextView android:id="@+id/playToy" android:layout_width="54dp" android:layout_height="46dp" android:gravity="center" android:text="解压 ›" android:textSize="14sp" android:textStyle="bold" android:textColor="#ab321c"/>
+  </LinearLayout>
+  <FrameLayout android:id="@+id/pulse" android:layout_width="match_parent" android:layout_height="59dp" android:layout_marginTop="1dp" android:layout_marginBottom="6dp">
+   <ImageView android:id="@+id/trendFill" android:layout_width="match_parent" android:layout_height="match_parent" android:src="@drawable/widget_band" android:scaleType="fitXY" android:importantForAccessibility="no"/>
+   <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center_vertical" android:paddingStart="10dp" android:paddingEnd="8dp">
+    <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:orientation="vertical">
+     <TextView android:id="@+id/dayLabel" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="今天专注" android:maxLines="1" android:textSize="12sp" android:textColor="#68473d"/>
+     <TextView android:id="@+id/dayTotal" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="0 分钟" android:textStyle="bold" android:maxLines="1" android:textSize="15sp" android:textColor="#34241c"/>
+    </LinearLayout>
+    <ImageView android:id="@+id/week" android:layout_width="0dp" android:layout_weight="1.28" android:layout_height="45dp" android:scaleType="fitCenter" android:src="@drawable/widget_week" android:contentDescription="近七天专注"/>
+   </LinearLayout>
+  </FrameLayout>
+  <LinearLayout android:layout_width="match_parent" android:layout_height="42dp" android:gravity="center_vertical">
+   <TextView android:id="@+id/summary" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:gravity="center_vertical" android:maxLines="1" android:text="今日计划 ›" android:textSize="14sp" android:textColor="#514437"/>
+   <FrameLayout android:id="@+id/newTask" android:layout_width="82dp" android:layout_height="40dp">
+    <ImageView android:id="@+id/keyFill" android:layout_width="match_parent" android:layout_height="match_parent" android:src="@drawable/widget_button" android:scaleType="fitXY" android:importantForAccessibility="no"/>
+    <TextView android:id="@+id/addText" android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:text="＋ 计划" android:textSize="14sp" android:textStyle="bold" android:textColor="#ffffff"/>
+   </FrameLayout>
+  </LinearLayout>
+ </LinearLayout>
+</FrameLayout>

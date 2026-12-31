@@ -1,0 +1,713 @@
+#foldDesk {
+  position: fixed;
+  inset: 0;
+  z-index: 22;
+  background: #000;
+  color: #fff9ef;
+  isolation: isolate;
+  overflow: hidden;
+  font-size: 15px;
+  --topSafe: max(9px, env(safe-area-inset-top));
+  --bottomSafe: max(7px, env(safe-area-inset-bottom));
+  --warm: #ff9777;
+}
+#foldDesk button {
+  color: inherit;
+  font-weight: 600;
+  min-height: 40px;
+  gap: 6px;
+}
+#foldDesk button:active {
+  transform: scale(0.96);
+}
+#foldDesk button:focus-visible {
+  outline: 2px solid #ffb796;
+  outline-offset: 3px;
+}
+#foldDesk button svg {
+  height: 19px;
+  width: 19px;
+  flex: none;
+}
+#foldHUD {
+  position: absolute;
+  top: var(--topSafe);
+  left: max(9px, env(safe-area-inset-left));
+  right: max(9px, env(safe-area-inset-right));
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  z-index: 2;
+  gap: 4px;
+  pointer-events: none;
+}
+#foldHUD button {
+  pointer-events: auto;
+  padding: 0 13px;
+  color: #f0e3d9;
+  background: #171616eb;
+  border: 1px solid #fff2;
+  font-size: 13px;
+  white-space: nowrap;
+}
+#foldHUD #foldBack {
+  padding-left: 6px;
+  gap: 0;
+}
+#foldDesk #foldTurn {
+  color: #ffcaac;
+  background: #2c201b;
+  border-color: #604338;
+}
+@media (max-width: 449px) {
+  #foldHUD #eyeLight span {
+    display: none;
+  }
+}
+@media (max-width: 330px) {
+  #foldHUD #foldTurn,
+  #foldHUD #eyeLight {
+    padding-inline: 7px;
+    gap: 3px;
+  }
+}
+@media (max-width: 290px) {
+  #foldHUD #foldTurn svg {
+    display: none;
+  }
+}
+#foldDesk #eyeLight {
+  background: #14241d;
+  border-color: #8bfdbe33;
+  color: #c4f6d6;
+}
+#eyeLight i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #68de8c;
+  box-shadow: 0 0 12px #33ef6799;
+}
+#eyeLight span {
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#foldFace,
+#foldPad,
+#foldModel {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+#foldFace {
+  top: calc(var(--topSafe) + 42px);
+  bottom: calc(100% - var(--split) + var(--reach));
+  left: 5px;
+  right: 5px;
+  flex-direction: column;
+}
+#foldDesk #foldTime {
+  font-size: clamp(34px, min(9vh, 17vw), 98px);
+  font-weight: 600;
+  line-height: 1.01;
+  padding: 0;
+  letter-spacing: -0.02em;
+}
+#foldDesk #foldTime.long {
+  font-size: clamp(30px, min(7.6vh, 14.6vw), 88px);
+}
+#foldTask,
+#foldPhase {
+  font-size: 14px;
+  color: #d7c4b7;
+  max-width: 86%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  flex-shrink: 0;
+  padding: 2px 0;
+  line-height: 1.35;
+}
+#foldPhase {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  color: #ffad91;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+#foldPhase::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #ff7559;
+}
+#foldModel {
+  top: calc(var(--split) - var(--reach));
+  height: calc(2 * var(--reach));
+  width: min(100%, 970px);
+  left: 0;
+  right: 0;
+  margin: auto;
+  touch-action: none;
+}
+#foldViewport {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+  cursor: move;
+}
+.foldToy #foldViewport {
+  cursor: grab;
+}
+#foldGap {
+  z-index: 1;
+  position: absolute;
+  width: 100%;
+  height: var(--gap);
+  background: black;
+  pointer-events: none;
+}
+#foldPad {
+  top: calc(var(--split) + var(--reach));
+  bottom: var(--bottomSafe);
+  left: 0;
+  right: 0;
+}
+#foldKeys {
+  width: min(92%, 460px);
+  display: grid;
+  gap: clamp(5px, 1.45vh, 18px);
+}
+.fkeys,
+.foldLinks {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+.fkeys button {
+  background: linear-gradient(150deg, #373332, #151413);
+  width: clamp(46px, 7vh, 64px);
+  height: clamp(46px, 7vh, 64px);
+  box-shadow:
+    inset 0 1px 1px #fff3,
+    inset 0 -2px 4px #0009;
+}
+#foldDesk .fkeys button svg {
+  width: 22px;
+  height: 22px;
+}
+#foldDesk .fkeys #foldToggle {
+  width: 49%;
+  color: #fff;
+  font-size: clamp(16px, 2.4vh, 20px);
+  background: linear-gradient(170deg, #ff7049, #df3823);
+  box-shadow:
+    inset 0 2px 2px #fff6,
+    inset 0 -3px 5px #86140f66;
+  padding-inline: 5px;
+  white-space: nowrap;
+}
+#foldDesk .foldLinks {
+  gap: 2px;
+}
+#foldDesk .foldLinks button {
+  font-size: 14px;
+  flex: 1;
+  white-space: nowrap;
+  color: #deccc1;
+  padding: 0;
+}
+#foldDesk .foldLinks #foldShape {
+  color: #ffab88;
+  background: #291e1a;
+  border: 1px solid #50342c;
+  flex: 1.5;
+}
+#calibrate {
+  position: absolute;
+  right: max(12px, calc(50% - 213px));
+  top: calc(var(--topSafe) + 47px);
+  z-index: 4;
+  width: min(426px, calc(100% - 24px));
+  max-height: calc(100% - var(--topSafe) - var(--bottomSafe) - 60px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: #1b1919f5;
+  backdrop-filter: blur(18px);
+  border: 1px solid #fff2;
+  border-radius: 24px;
+  box-shadow: 0 18px 50px #0009;
+  padding: 0 20px 16px;
+  font-size: 14px;
+  color: #fff6ef;
+}
+#calibrate .calHead,
+#calibrate label,
+#foldAxis,
+.eyeInfo > div,
+.eyeInfo span {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+#calibrate .calHead {
+  position: sticky;
+  top: 0;
+  background: #1b1919;
+  padding: 7px 0 3px;
+  z-index: 1;
+}
+#calibrate .calHead strong {
+  font-size: 19px;
+}
+#calibrate p,
+#foldSource {
+  line-height: 1.55;
+  color: #d9cbc5;
+  font-size: 13px;
+  margin: 6px 0 2px;
+}
+#calibrate input {
+  width: 64%;
+  min-width: 0;
+  height: 42px;
+  accent-color: #ff8366;
+  padding: 0;
+  background: none;
+}
+#calibrate input[type='checkbox'] {
+  width: 26px;
+}
+#calibrate :is(#foldManual, #foldSplit) input {
+  width: 49%;
+}
+#calibrate output {
+  min-width: 49px;
+  text-align: right;
+  color: #ffb298;
+}
+#foldDesk #calibrate button {
+  color: #ffac92;
+  padding: 0 10px;
+  font-size: 14px;
+}
+#foldAxis {
+  padding: 6px 0;
+}
+#foldAxis span {
+  margin-right: auto;
+}
+#foldDesk #foldAxis button,
+#foldDesk #eyeStart {
+  background: #35312f;
+}
+#foldDesk #foldAxis button[aria-pressed='true'],
+#foldDesk #eyeStart[aria-pressed='true'] {
+  background: #ffae8d;
+  color: #32140e;
+}
+#foldDesk #foldCenter {
+  width: 100%;
+  background: #39302b;
+  margin: 8px 0;
+}
+.eyeInfo {
+  border-radius: 14px;
+  background: #2a2625;
+  padding: 9px 12px;
+  margin: 12px 0;
+}
+.eyeInfo > div {
+  font-weight: 600;
+}
+#eyeTools {
+  color: #ffbf9d;
+  margin-top: 6px;
+}
+#eyeTools small {
+  font-size: 13px;
+}
+#foldDesk #calibrate #eyeCenter:disabled {
+  opacity: 0.4;
+}
+#foldDesk.quietFold :is(#foldPad, #foldBack, #foldAngle, #foldTurn, #foldTask, #foldPhase) {
+  visibility: hidden;
+}
+#foldDesk.quietFold #eyeLight {
+  margin-left: auto;
+}
+#foldDesk[data-orientation='x'] #foldModel {
+  top: 0;
+  bottom: 0;
+  left: calc(var(--split) - var(--reach));
+  right: auto;
+  height: 100%;
+  width: calc(2 * var(--reach));
+}
+#foldDesk[data-orientation='x'] #foldGap {
+  width: var(--gap);
+  height: 100%;
+}
+#foldDesk[data-orientation='x'] #foldFace {
+  top: 48px;
+  bottom: 20px;
+  right: calc(100% - var(--split) + var(--reach));
+}
+#foldDesk[data-orientation='x'] #foldTime {
+  font-size: clamp(26px, min(6vw, 11vh), 82px);
+}
+#foldDesk[data-orientation='x'] #foldTime.long {
+  font-size: clamp(22px, min(4.3vw, 9vh), 70px);
+}
+#foldDesk[data-orientation='x'] #foldPad {
+  left: calc(var(--split) + var(--reach));
+  right: 4px;
+  top: 54px;
+}
+#foldDesk[data-orientation='x'] .fkeys {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  justify-items: center;
+}
+#foldDesk[data-orientation='x'] #foldToggle {
+  width: 100%;
+  grid-row: 1;
+  grid-column: span 2;
+  font-size: 16px;
+}
+#foldDesk[data-orientation='x'] .foldLinks {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+#foldDesk[data-orientation='x'] .foldLinks #foldShape {
+  grid-column: span 2;
+  grid-row: 1;
+}
+#foldDesk[data-orientation='x'] #foldToys {
+  grid-column: span 2;
+}
+@media (max-width: 425px) {
+  #foldHUD button {
+    padding: 0 10px;
+    font-size: 12px;
+  }
+  #foldDesk #foldSource {
+    font-size: 12px;
+  }
+  #calibrate {
+    padding-inline: 14px;
+  }
+}
+@media (max-height: 720px) {
+  #foldDesk:not([data-orientation='x']) #foldTime {
+    font-size: clamp(30px, 7.1vh, 50px);
+  }
+  #foldPhase,
+  #foldTask {
+    font-size: 12px;
+  }
+  #foldDesk #foldHUD button {
+    min-height: 33px;
+  }
+  #foldDesk:not([data-orientation='x']) #foldFace {
+    top: 39px;
+  }
+  #foldKeys {
+    gap: 3px;
+  }
+}
+@media (max-height: 575px) {
+  #foldDesk:not([data-orientation='x']) #foldTask,
+  #foldDesk:not([data-orientation='x']) #foldPhase {
+    display: none;
+  }
+  #foldDesk #foldKeys {
+    gap: 2px;
+  }
+  #foldDesk .fkeys button {
+    height: 40px;
+  }
+  #foldDesk .foldLinks button {
+    min-height: 32px;
+    font-size: 13px;
+  }
+}
+#foldDesk.foldTight #foldTask,
+#foldDesk.foldTight:not([data-orientation='x']) #foldPhase {
+  display: none;
+}
+#foldDesk.foldTight #foldTime {
+  font-size: clamp(25px, 6vh, 44px);
+}
+#foldDesk.foldTight #foldKeys {
+  max-height: 100%;
+  overflow-y: auto;
+}
+
+#foldDesk #calibrate #fineStart {
+  width: 100%;
+  margin: 9px 0 1px;
+  color: #ffdacc;
+  background: #472b23;
+  min-height: 43px;
+}
+#foldDesk #eyeTrace {
+  gap: 14px;
+  justify-content: flex-start;
+  margin-top: 9px;
+}
+#eyeBearing {
+  font-size: 13px;
+  font-weight: 500;
+  color: #ffdfc8;
+}
+.eyeGrid {
+  height: 56px;
+  position: relative;
+  flex: 1;
+  max-width: 180px;
+  background:
+    linear-gradient(90deg, #ffc59524 1px, transparent 1px) center/18px 18px,
+    linear-gradient(#ffc59524 1px, transparent 1px) center/18px 18px,
+    #151310;
+  border-radius: 12px;
+  border: 1px solid #ffffff17;
+  overflow: hidden;
+}
+.eyeGrid i {
+  position: absolute;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  left: var(--u, 50%);
+  top: var(--v, 50%);
+  transform: translate(-50%, -50%) scale(var(--d, 1));
+  transition: all 95ms linear;
+}
+.eyeGrid i::before,
+.eyeGrid i::after {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #9dffc3;
+  box-shadow: 0 0 9px #9dffc3b5;
+}
+#foldGallery summary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 44px;
+  margin-block: 5px;
+  padding: 8px 12px;
+  border-radius: 22px;
+  background: #332a27;
+  border: 1px solid #775346;
+  color: #ffe0cb;
+  cursor: pointer;
+  font-size: 15px;
+  font-weight: 600;
+  list-style: none;
+}
+#foldGallery summary::-webkit-details-marker {
+  display: none;
+}
+#foldGallery summary::after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: translateY(-2px) rotate(45deg);
+}
+#foldGallery[open] summary::after {
+  transform: translateY(2px) rotate(225deg);
+}
+#foldGallery summary:is(:hover, :focus-visible) {
+  background: #48362e;
+}
+#foldGallery summary:focus-visible {
+  outline: 2px solid #ffbf9d;
+  outline-offset: 1px;
+}
+#foldGallery div {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+#foldDesk #calibrate #foldGallery button {
+  flex-direction: column;
+  gap: 3px;
+  padding: 5px;
+  background: #2b2725;
+  border-radius: 14px;
+  color: #f7eadd;
+  font-size: 12px;
+}
+#foldDesk #calibrate #foldGallery [aria-pressed='true'] {
+  box-shadow: inset 0 0 0 2px #ffb497;
+}
+#foldGallery img {
+  width: min(84px, 90%);
+  aspect-ratio: 1;
+  object-fit: contain;
+}
+#alignMarks {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+#alignMarks::before,
+#alignMarks::after {
+  position: absolute;
+  content: '';
+  left: 1.4%;
+  right: 1.4%;
+  height: 1px;
+  background: repeating-linear-gradient(90deg, #ffbd84 0 7px, transparent 7px 15px);
+  box-shadow: 0 0 6px #ff835566;
+}
+#alignMarks::before {
+  top: calc(var(--split) - var(--lineHalf));
+}
+#alignMarks::after {
+  top: calc(var(--split) + var(--lineHalf));
+}
+#foldDesk[data-orientation='x'] #alignMarks::before,
+#foldDesk[data-orientation='x'] #alignMarks::after {
+  top: 1%;
+  bottom: 1%;
+  height: auto;
+  width: 1px;
+  right: auto;
+  background: repeating-linear-gradient(0deg, #ffbd84 0 7px, transparent 7px 15px);
+}
+#foldDesk[data-orientation='x'] #alignMarks::before {
+  left: calc(var(--split) - var(--lineHalf));
+}
+#foldDesk[data-orientation='x'] #alignMarks::after {
+  left: calc(var(--split) + var(--lineHalf));
+}
+#foldDesk.aligning :is(#foldPad, #foldTask, #foldPhase),
+#foldDesk.aligning.fineAbove #foldFace,
+#foldDesk.aligning.fineSide #foldFace {
+  visibility: hidden;
+}
+#fineTune {
+  position: absolute;
+  z-index: 3;
+  bottom: var(--bottomSafe);
+  left: 0;
+  right: 0;
+  margin: auto;
+  width: min(436px, calc(100% - 20px));
+  display: grid;
+  align-content: center;
+  padding: 6px 9px;
+  background: #242121ee;
+  border: 1px solid #ffffff29;
+  border-radius: 22px;
+  box-shadow: 0 6px 22px #0008;
+  backdrop-filter: blur(12px);
+  color: #fff5ed;
+  font-size: 14px;
+}
+#foldDesk.fineAbove #fineTune {
+  top: calc(var(--topSafe) + 43px);
+  bottom: auto;
+}
+.fineHead,
+.fineRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 5px;
+}
+#fineMode {
+  min-width: 0;
+  max-width: 120px;
+  padding: 3px 5px;
+  height: 35px;
+  color: #fff1e8;
+  background: #433631;
+  border: 0;
+  border-radius: 13px;
+  font: inherit;
+}
+#fineValue {
+  min-width: 0;
+  flex: 1;
+  width: 100%;
+  height: 36px;
+  accent-color: #ff9468;
+}
+#fineReading {
+  font:
+    600 16px TomatoDial,
+    sans-serif;
+  color: #ffc09f;
+  font-variant-numeric: tabular-nums;
+}
+#foldDesk #fineTune button {
+  min-width: 32px;
+  min-height: 35px;
+  padding: 0 7px;
+  font-size: 14px;
+}
+#foldDesk #fineTune .fineRow button {
+  font-size: 21px;
+  background: #373333;
+}
+#foldDesk #fineTune .fineRow button:disabled {
+  opacity: 0.45;
+}
+#foldDesk #fineTune #fineDone {
+  color: #2c1309;
+  background: #ffbc9b;
+  padding-inline: 11px;
+}
+#foldDesk #fineTune #fineMark[aria-pressed='true'] {
+  color: #ffb69a;
+  background: #543128;
+}
+#foldDesk.fineSide #fineTune {
+  right: auto;
+  left: 9px;
+  width: var(--fineWidth);
+  bottom: 50%;
+  transform: translateY(50%);
+  padding: 10px;
+}
+#foldDesk.fineRight.fineSide #fineTune {
+  left: auto;
+  right: 9px;
+}
+.fineSide .fineHead {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  margin-bottom: 10px;
+  gap: 12px 5px;
+}
+@media (max-width: 345px) {
+  #fineMode {
+    max-width: 94px;
+  }
+  #fineReading {
+    font-size: 13px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .eyeGrid i {
+    transition: none;
+  }
+}

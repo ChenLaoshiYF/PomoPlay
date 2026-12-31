@@ -71,7 +71,9 @@ export const materials = {
 }
 const X = 13,
   Y = 12,
-  Z = 10,
+  // A square XZ section makes quarter turns exact lattice permutations.
+  // There is no interpolation or loss of material memory on repeated turns.
+  Z = X,
   step = 0.222,
   N = X * Y * Z * 3,
   Ys = X * 3,
@@ -127,6 +129,49 @@ export class Lattice {
     this.cells = new Uint16Array(cell)
     this.edges = new Uint16Array(edges)
   }
+  quarterTurn(dir) {
+    if (dir !== 1 && dir !== -1) throw new RangeError('Expected a signed quarter turn')
+    const tmp = this.old
+    for (const field of [this.d, this.v, this.hist, this.goal]) {
+      let i = 0
+      for (let z = 0; z < Z; z++) {
+        const nextX = dir > 0 ? z : X - 1 - z
+        for (let y = 0; y < Y; y++) {
+          for (let x = 0; x < X; x++, i += 3) {
+            const nextZ = dir > 0 ? Z - 1 - x : x
+            const j = nextZ * Zs + y * Ys + nextX * 3
+            tmp[j] = dir * field[i + 2]
+            tmp[j + 1] = field[i + 1]
+            tmp[j + 2] = -dir * field[i]
+          }
+        }
+      }
+      field.set(tmp)
+    }
+    // Contact positions and local normals turn with the old impressions.
+    for (const c of this.dents) {
+      const x = c.x,
+        nx = c.nx
+      c.x = dir * c.z
+      c.z = -dir * x
+      c.nx = dir * c.nz
+      c.nz = -dir * nx
+    }
+  }
+  copyMotion(from) {
+    if (this.mat !== from.mat) throw new TypeError('Materials differ')
+    for (const key of ['d', 'v', 'hist', 'goal']) this[key].set(from[key])
+    this.t = from.t
+    this.energy = from.energy
+    // A screen transition releases touches, never carries a pointer capture.
+    this.dents = from.dents.map((c) => ({
+      ...c,
+      hand: null,
+      active: false,
+      residue: c.hand ? c.depth * this.mat.memory : c.residue,
+      age: c.hand ? 0 : c.age,
+    }))
+  }
   bind(points, reusable) {
     const weights = reusable?.weights ?? new Float32Array(points.length * 9),
       index = reusable?.index ?? new Uint16Array(weights.length)
@@ -174,11 +219,14 @@ export class Lattice {
       // Resolve contact smaller than one cage cell in material space. The
       // broad, shallower lobe returns displaced gel to the fingertip rim.
       let print = 0,
+        sidePrint = 0,
         total = 0
       for (const t of this.dents) {
-        const u = points[i] - t.x,
+        const dx = points[i] - t.x,
           v = points[i + 1] - t.y,
-          w = points[i + 2] - t.z
+          dz = points[i + 2] - t.z,
+          u = t.nz * dx - t.nx * dz,
+          w = t.nx * dx + t.nz * dz
         const d2 = (u * u) / t.aspect + v * v * t.aspect
         if (d2 > t.limit) continue
         const q = d2 * t.inv
@@ -193,13 +241,18 @@ export class Lattice {
         total += Math.abs(dip)
         const h = Math.max(0, 1 - Math.abs(w) / 0.78)
         const weight = h * h * (3 - 2 * h)
-        print += dip * weight
-        x += (u * outward + t.fx * center * t.depth * 0.084) * weight
+        print += t.nz * dip * weight
+        sidePrint += t.nx * dip * weight
+        const lateral = (u * outward + t.fx * center * t.depth * 0.084) * weight
+        x += t.nz * lateral
+        z -= t.nx * lateral
         y += (v * outward + t.fy * center * t.depth * 0.084) * weight
       }
       // The steepest smoothstep gradient is 1.5 / 0.78. Even a very
       // thin part retains a positive depth gradient after compression.
-      z += total > 0.197 ? (print * 0.197) / total : print
+      const scale = total > 0.197 ? 0.197 / total : 1
+      z += print * scale
+      x += sidePrint * scale
       if (this.floor != null) {
         const height = points[i + 1] + y + 0.235 * (points[i + 2] + z)
         const penetration = this.floor - height
@@ -365,6 +418,7 @@ export class Lattice {
         c = this.dents.find(
           (a) =>
             !a.active &&
+            a.nz === 1 &&
             !touches.includes(a.hand) &&
             (a.x - p.x) ** 2 + (a.y - p.y) ** 2 + (a.z - p.z) ** 2 < 0.011,
         )
@@ -377,7 +431,20 @@ export class Lattice {
         }
       }
       if (!c) {
-        c = { hand: p, active: true, x: p.x, y: p.y, z: p.z, depth: 0, velocity: 0, age: 0, fx: 0, fy: 0 }
+        c = {
+          hand: p,
+          active: true,
+          nx: 0,
+          nz: 1,
+          x: p.x,
+          y: p.y,
+          z: p.z,
+          depth: 0,
+          velocity: 0,
+          age: 0,
+          fx: 0,
+          fy: 0,
+        }
         if (this.dents.length >= 10) {
           const oldest = this.dents.findIndex((a) => !a.hand)
           if (oldest >= 0) this.dents.splice(oldest, 1)

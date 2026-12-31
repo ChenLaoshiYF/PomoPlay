@@ -1,0 +1,872 @@
+/* Each family uses a shared palette for the physical dial, printed marks,
+   writing ink, paper, controls, and a separate high contrast action colour. */
+:root {
+  --primaryInk: #fff;
+  --primary: var(--jam);
+}
+:root[data-night='yes'] {
+  --primary: var(--jam);
+  --primaryInk: var(--bg);
+}
+#logo {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+#logo .skinPin {
+  position: absolute;
+  right: -3px;
+  bottom: -1px;
+  width: 45%;
+  height: 45%;
+  padding: 2px;
+  border-radius: 50%;
+  background: var(--tint);
+  box-shadow: 0 0 0 1.5px var(--paperhome);
+  transform: rotate(11deg);
+}
+:root:not([data-pomo-skin='0']) #planner .pageHeading h2 {
+  display: flex;
+  align-items: center;
+}
+:root:not([data-pomo-skin='0']) #planner .pageHeading h2::before {
+  content: '';
+  background: var(--tint) var(--stamp) center/81% no-repeat;
+  width: 1.13em;
+  height: 1.13em;
+  box-shadow:
+    inset 0 0 0 1px #fff3,
+    0 1px 3px var(--skinShadow);
+  margin-right: 0.3em;
+  flex: none;
+  border-radius: 45% 53% 48% 52%;
+  transform: rotate(-8deg);
+}
+:root:not([data-pomo-skin='0']) #app #play,
+:root:not([data-pomo-skin='0']) :is(#planner, #peek, .psheet) :is(.hot, .begin),
+:root:not([data-pomo-skin='0']) #foldDesk .fkeys #foldToggle,
+:root:not([data-pomo-skin='0']) #bar #mainNav button.on::before {
+  background: linear-gradient(172deg, var(--tint), var(--hotBase));
+  color: white;
+  box-shadow:
+    inset 0 1px 1px #fff7,
+    inset 0 -2px 1px #23081130,
+    0 4px 12px var(--skinShadow);
+}
+:root:not([data-pomo-skin='0']) #planner .week button.selected {
+  background: var(--hotBase);
+  color: white;
+}
+:root:not([data-pomo-skin='0']) #app #mainNav {
+  background: var(--soft);
+}
+:root:not([data-pomo-skin='0']) #clockBottom #timerActions .circle {
+  color: var(--hotBase);
+}
+:root:not([data-pomo-skin='0']) #app #mainNav button.on {
+  background: var(--card);
+  color: var(--jam);
+}
+:root:not([data-pomo-skin='0']) #planner .capture {
+  background: var(--card);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+:root:not([data-pomo-skin='0']) #planner .quad {
+  box-shadow: 0 1px 3px var(--skinShadow);
+  border: 1px solid var(--line);
+}
+:root:not([data-pomo-skin='0']) .pInfo {
+  color: var(--ink);
+}
+:root:not([data-pomo-skin='0']) #planner .terrace {
+  background: linear-gradient(150deg, var(--jamwash), var(--soft));
+}
+:root:not([data-pomo-skin='0']) .terrace .petInfo span {
+  color: var(--jam);
+}
+:root:not([data-pomo-skin='0']) .psheet :is(.foot button.selected, .hot) {
+  background: var(--primary);
+  color: var(--primaryInk);
+}
+#content #skinSettings {
+  display: flex;
+  justify-content: flex-start;
+  padding: 12px 17px;
+  gap: 14px;
+  width: 100%;
+  border-radius: 18px;
+  background: var(--soft);
+  font-size: 24px;
+  text-align: left;
+  color: var(--jam);
+}
+#content #skinSettings .skinPin {
+  width: 50px;
+  height: 50px;
+  background: linear-gradient(145deg, var(--glaze), var(--hotBase));
+  border: 2px solid #fff9;
+  box-shadow: 0 3px 7px var(--skinShadow);
+  border-radius: 50%;
+  padding: 4px;
+  stroke-width: 1px;
+}
+#skinSettings span {
+  flex: 1;
+  display: grid;
+  gap: 4px;
+}
+#skinSettings strong {
+  font-size: 18px;
+  color: var(--ink);
+  font-family: var(--notebook);
+}
+#skinSettings small {
+  font-size: 14px;
+}
+.psheet form.wardrobe {
+  width: min(590px, calc(100vw - 26px));
+  background: var(--paperhome);
+}
+.psheet form.wardrobe .fields {
+  gap: 10px;
+  padding-top: 0;
+}
+.psheet form.wardrobe .themePreview {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px;
+  gap: 6px;
+  border-radius: 18px;
+  background: var(--soft);
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  box-shadow: 0 -4px 0 4px var(--paperhome);
+}
+#sampleName {
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+#sampleName b {
+  font-family: var(--notebook);
+  font-size: 19px;
+}
+#sampleName small {
+  color: var(--pale);
+  font-size: 13px;
+  white-space: normal;
+}
+#peekSkin {
+  flex: none;
+  background: var(--card);
+  color: var(--jam);
+  border: 1px solid var(--line);
+  padding: 0 12px;
+  font-size: 14px;
+  touch-action: none;
+  user-select: none;
+}
+.psheet .skinTabs {
+  display: flex;
+  gap: 7px;
+}
+.psheet .skinTabs button {
+  min-height: 36px;
+  border: 1px solid var(--line);
+  padding: 0 12px;
+  flex: 1;
+}
+.psheet .skinTabs button[aria-pressed='true'] {
+  background: var(--primary);
+  color: var(--primaryInk);
+}
+.psheet .themeOptions {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.psheet .themeOptions .switchRow {
+  gap: 6px;
+  color: var(--ink);
+}
+.psheet .swatchGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+.psheet .swatchGrid .skinTile {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  height: 119px;
+  min-width: 0;
+  background: var(--p);
+  color: var(--fg);
+  border-radius: 18px;
+  border: 1px solid var(--line);
+  text-align: center;
+  padding: 0;
+  isolation: isolate;
+}
+.psheet .swatchGrid .skinTile[aria-pressed='true'] {
+  border: 2px solid var(--jam);
+  box-shadow: 0 2px 7px var(--skinShadow);
+}
+.skinTile .pinCase {
+  display: flex;
+  justify-content: center;
+  position: absolute;
+  inset: 0 0 30px;
+  align-items: center;
+  background:
+    radial-gradient(ellipse at 20% 11%, #ffffff28, transparent 60%),
+    linear-gradient(144deg, var(--g), var(--b));
+  overflow: hidden;
+}
+.pinCase::before {
+  content: '';
+  position: absolute;
+  width: 120%;
+  height: 54%;
+  border-radius: 49%;
+  border: 1px solid var(--inkpin);
+  box-shadow:
+    0 0 0 3px var(--c),
+    0 0 0 4px var(--inkpin);
+  opacity: 0.32;
+  transform: rotate(-17deg);
+}
+.pinCase i {
+  width: 5px;
+  height: 5px;
+  border-radius: 30% 50% 30% 50%;
+  transform: rotate(45deg);
+  background: var(--inkpin);
+  position: absolute;
+  left: 13%;
+  bottom: 17%;
+  box-shadow: 6px -14px 0 -1px var(--r);
+}
+.pinCase i:last-child {
+  left: auto;
+  right: 15%;
+  bottom: 60%;
+}
+.psheet .skinTile .skinPin {
+  position: relative;
+  width: 64%;
+  height: 84%;
+  filter: drop-shadow(0 2px 1px #27142324);
+  transition: transform 0.34s cubic-bezier(0.23, 1.62, 0.42, 1);
+}
+.psheet .skinTile:hover .skinPin {
+  transform: translateY(-2px) rotate(-7deg);
+}
+.skinTile .skinCaption {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.2;
+  position: absolute;
+  inset: auto 0 0;
+  height: 30px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.skinTile .skinCheck {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 23px;
+  height: 23px;
+  background: var(--p);
+  color: var(--fg);
+  border-radius: 50%;
+  box-shadow: 0 2px 4px #29201338;
+  display: none;
+  place-items: center;
+}
+.skinTile[aria-pressed='true'] .skinCheck {
+  display: grid;
+}
+.psheet .skinCheck svg {
+  width: 15px !important;
+  stroke-width: 3px;
+}
+#defaultSkin {
+  color: var(--jam);
+  border: 1px solid var(--line);
+  min-height: 40px;
+}
+html.skinPeeking .psheet {
+  background: transparent;
+  backdrop-filter: none;
+}
+html.skinPeeking .psheet form {
+  opacity: 0;
+}
+html.skinPeeking .psheet::after {
+  position: fixed;
+  bottom: calc(14px + env(safe-area-inset-bottom));
+  font-size: 14px;
+  padding: 9px 17px;
+  background: var(--ink);
+  color: var(--paperhome);
+  border-radius: 30px;
+  content: '正在预览 · 松开或稍候返回';
+  pointer-events: none;
+}
+@media (max-width: 570px) {
+  .psheet form.wardrobe {
+    width: 100%;
+    max-width: 100vw;
+  }
+  .psheet .swatchGrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .psheet .swatchGrid .skinTile {
+    height: 106px;
+    border-radius: 16px;
+  }
+  .psheet .skinTabs button {
+    padding: 0 4px;
+    font-size: 13px;
+  }
+}
+@media (max-width: 365px) {
+  .psheet .swatchGrid {
+    gap: 6px;
+  }
+  .skinTile .skinCaption {
+    font-size: 12px;
+  }
+  .psheet .swatchGrid .skinTile {
+    height: 98px;
+  }
+  .psheet .themeOptions .switchRow {
+    font-size: 12px;
+  }
+  #sampleName b {
+    font-size: 16px;
+  }
+  #sampleName small {
+    font-size: 11px;
+  }
+  #peekSkin {
+    font-size: 12px;
+    padding: 0 7px;
+  }
+}
+@media (max-height: 510px) {
+  .psheet form.wardrobe .themePreview {
+    position: static;
+  }
+  .psheet .swatchGrid .skinTile {
+    height: 92px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .psheet .skinTile .skinPin {
+    transition: none;
+  }
+}
+
+:root[data-night='yes'] body {
+  --paper: var(--paperhome);
+}
+:root[data-night='yes']
+  :is(
+    #bar,
+    #home,
+    #bar .brand b,
+    #catalog,
+    #shelfTop,
+    #planner,
+    #peek,
+    .psheet,
+    #panel,
+    .psheet label,
+    .pInfo
+  ) {
+  color: var(--ink);
+}
+:root[data-night='yes'] #app #bar #mainNav button {
+  color: var(--muted);
+}
+:root[data-night='yes'] #app #bar #mainNav button.on {
+  background: var(--jamwash);
+  color: var(--jam);
+}
+:root[data-night='yes']
+  :is(
+    #app .tools button,
+    #filter button,
+    .pageHeading small,
+    #planner .myLink small,
+    .psheet .help,
+    .psheet .reviewHint,
+    .psheet summary,
+    #content p,
+    .metrics span,
+    .summaryRows small,
+    .muted
+  ) {
+  color: var(--pale);
+}
+:root[data-night='yes'] #app #filter button.on {
+  color: var(--jam);
+  background: var(--jamwash);
+}
+:root[data-night='yes'] #app :is(#allCats, #filter, .quiet, #shelfTop button),
+:root[data-night='yes']
+  :is(#planner, #peek)
+  :is(
+    .roundBtn,
+    .subtle,
+    .presets button,
+    .tabRow,
+    .monthGrid button,
+    .yearGrid button,
+    .noteBody,
+    .sessionBox .pick
+  ),
+:root[data-night='yes']
+  .psheet
+  :is(
+    .pair > button,
+    .taskMenu button,
+    .menuGrid button,
+    .subtle,
+    .fields details,
+    .foot button:first-child
+  ) {
+  background: var(--soft);
+  color: var(--ink);
+  border-color: var(--line);
+}
+:root[data-night='yes'] :is(#planner, #peek) :is(.q0, .q1, .q2, .q3) {
+  --qfill: var(--soft);
+}
+:root[data-night='yes'] :is(.q0) {
+  --qink: #ff997f;
+  --q: #ff9c82;
+}
+:root[data-night='yes'] :is(.q1) {
+  --qink: #95c5ff;
+  --q: #96c6ff;
+}
+:root[data-night='yes'] :is(.q2) {
+  --qink: #f9d087;
+  --q: #f9c983;
+}
+:root[data-night='yes'] :is(.q3) {
+  --qink: #87deb7;
+  --q: #88deb8;
+}
+:root[data-night='yes'] #planner .quad {
+  background: linear-gradient(146deg, var(--soft), var(--paperhome));
+}
+:root[data-night='yes'] #planner .qtitle {
+  border-color: var(--line);
+}
+:root[data-night='yes']
+  :is(#planner, #peek)
+  :is(.taskRow, .prtext, .steps button, .tabRow button, .templateBar button) {
+  color: var(--ink);
+}
+:root[data-night='yes'] :is(#planner, #peek) :is(.prtext small, .tabRow button) {
+  color: var(--muted);
+}
+:root[data-night='yes']
+  #planner
+  :is(.tabRow button.selected, .monthGrid button.selected, .yearGrid button.selected, .capture button, .go) {
+  color: var(--jam);
+  background: var(--jamwash);
+}
+:root[data-night='yes']
+  #planner
+  :is(.sessionBox, .metrics > div, .summaryRows > div, .summaryRows, .miniTransport) {
+  background: var(--soft);
+  color: var(--ink);
+}
+:root[data-night='yes'] #planner :is(.miniReturn, .dayGroup .selected, .dateRail button.selected) {
+  color: var(--jam);
+}
+:root[data-night='yes'] #planner .miniTransport #miniTransport {
+  background: var(--jam);
+  color: var(--primaryInk);
+}
+:root[data-night='yes'] :is(#planner, #peek) .taskRow .box {
+  background: transparent;
+}
+:root[data-night='yes'] :is(#planner, #peek) .taskRow.checked .box {
+  background: var(--qink);
+  color: var(--paperhome);
+}
+:root[data-night='yes'] :is(#planner, #peek, .psheet) :is(.danger, .warning, .conflicts, .formError) {
+  color: #ffb3a2;
+}
+:root[data-night='yes'] :is(#panel, .psheet form) {
+  background: var(--paperhome);
+}
+:root[data-night='yes'] .psheet :is(input:not([type='checkbox']), select, textarea) {
+  background: var(--soft);
+  color: var(--ink);
+}
+:root[data-night='yes'] :is(#planner, .psheet, #panel) input::placeholder {
+  color: var(--pale);
+}
+:root[data-night='yes'] #panel :is(.quiet, #close) {
+  background: var(--soft);
+  color: var(--ink);
+}
+:root[data-night='yes'] #panel :is(.primary, #accept) {
+  background: var(--jam);
+  color: var(--paperhome);
+}
+:root[data-night='yes'] #catalog .card b {
+  color: var(--ink);
+}
+:root[data-night='yes'] #catalog .card.on b {
+  color: var(--jam);
+}
+:root[data-night='yes'] #planner .terrace {
+  background: linear-gradient(135deg, var(--soft), var(--jamwash));
+}
+:root[data-night='yes'] #planner .terrace .gardenArt {
+  background: #ffe9ce;
+  border-radius: 18px;
+}
+:root[data-night='yes'] #app #peek .peekBody button {
+  color: var(--ink);
+}
+:root[data-night='yes'] #planner .hourBoard {
+  background: var(--paperhome);
+}
+:root[data-night='yes'] #foldDesk .fkeys #foldToggle {
+  border: 1px solid #fff4;
+}
+
+/* The bottom bar uses the same ink as its paper. Blend the backing only,
+   keeping the icon, caption and focus ring fully opaque on every skin. */
+:root[data-pomo-skin] #app #bar #mainNav {
+  background: var(--soft);
+  border-color: var(--line);
+}
+:root[data-pomo-skin] #app #bar #mainNav :is(#clockTab, #toyTab, #planTab, #meTab, #calTab) {
+  color: var(--muted);
+}
+:root[data-pomo-skin] #app #bar #mainNav :is(#clockTab, #toyTab, #planTab, #meTab, #calTab).on {
+  color: var(--jam);
+  background: var(--card);
+}
+:root[data-night='yes'] #app #bar #mainNav :is(#clockTab, #toyTab, #planTab, #meTab, #calTab).on {
+  background: var(--jamwash);
+}
+:root[data-night='yes']
+  #app
+  :is(#planner, #peek)
+  :is(
+    .planFoot,
+    .week small,
+    .capture svg,
+    .checked .prtext > span,
+    .struck,
+    .noteBody,
+    .muted,
+    .dayGroup small,
+    .summaryRows small,
+    .metrics span,
+    .pageHeading small
+  ) {
+  color: var(--pale);
+}
+:root[data-night='yes'] #app #planner .week .selected small {
+  color: white;
+}
+:root[data-night='yes'] #app #planner .week .selected {
+  background: var(--jam);
+  color: var(--paperhome);
+}
+:root[data-night='yes'] #app #planner .week .selected small {
+  color: inherit;
+}
+:root[data-night='yes'] #app #planner .miniTransport {
+  background: var(--soft);
+  color: var(--ink);
+}
+:root[data-night='yes'] #app #planner .taskRow.picked {
+  background: var(--jamwash);
+}
+:root[data-night='yes'] #app #planner .monthGrid .selected {
+  background: var(--jamwash);
+}
+:root[data-night='yes'] #app #planner .monthGrid .now {
+  color: var(--jam);
+}
+:root[data-night='yes'] #app #peek .friendly {
+  color: var(--ink);
+  background: var(--soft);
+}
+:root[data-night='yes'] #app #peek .friendly svg {
+  background: #ffeacd;
+  border-radius: 14px;
+}
+:root[data-night='yes'] #app #peek .friendly span {
+  color: var(--ink);
+}
+:root[data-night='yes'] #app #planner .planFoot button:hover {
+  background: var(--soft);
+}
+:root[data-night='yes'] .psheet .foot button.selected {
+  background: var(--jam);
+  color: var(--paperhome);
+}
+:root[data-pomo-skin] .psheet .foot button {
+  min-height: 43px;
+  padding: 0 17px;
+}
+:root[data-pomo-skin] .psheet .foot button.selected {
+  min-width: 105px;
+}
+:root[data-pomo-skin] .psheet .sheetTop button {
+  min-width: 39px;
+  min-height: 39px;
+}
+@media (max-width: 859px), (max-height: 545px) {
+  :root[data-pomo-skin] #app #bar #mainNav {
+    background: var(--card);
+    background: color-mix(in srgb, var(--card) 92%, transparent);
+    border-color: var(--line);
+    box-shadow:
+      0 5px 14px var(--skinShadow),
+      inset 0 1px 1px #ffffff4a,
+      inset 0 -2px 1px var(--line);
+  }
+  :root[data-pomo-skin] #app #bar #mainNav :is(#toyTab, #planTab, #meTab, #calTab).on {
+    background: var(--jamwash);
+  }
+  :root[data-pomo-skin] #app #bar #mainNav #clockTab.on {
+    color: white;
+    background: linear-gradient(159deg, var(--tint), var(--hotBase));
+    box-shadow:
+      0 2px 8px var(--skinShadow),
+      inset 0 1px 1px #fffc;
+  }
+  :root[data-night='yes'] #app #bar #mainNav #clockTab.on {
+    background: var(--jam);
+    color: var(--paperhome);
+  }
+}
+
+/* Text which used to assume light paper must also work with all
+   dark ink/paper pairs. Do not recolour the photograph or studio materials. */
+:root[data-night='yes']
+  #sheetHost
+  form
+  .fields
+  :is(button.subtle, .taskMenu button, .pair > button, .menuGrid button) {
+  color: var(--ink);
+  background: var(--soft);
+}
+:root[data-night='yes'] #sheetHost .fields .taskMenu button.danger {
+  color: #ffb4ac;
+  background: #612e30;
+}
+:root[data-night='yes'] #app #planner .metrics {
+  background: var(--soft);
+  padding: 14px 5px;
+  gap: 0;
+}
+:root[data-night='yes'] #app #planner .metrics > div + div {
+  border-left: 1px solid var(--line);
+}
+#app #planner .sessionBox + .figureEntry {
+  margin-top: 10px;
+}
+:root[data-night='yes'] #app :is(#environment, #workPanel) {
+  background: var(--paperhome);
+  color: var(--ink);
+}
+:root[data-night='yes'] #app #environment :is(.skyTabs, #skyPlayer, #myCombos > div) {
+  background: var(--soft);
+  color: var(--ink);
+  border-color: var(--line);
+}
+:root[data-night='yes']
+  #app
+  #environment
+  :is(.skyTabs button, [data-layer] button, .skyCheck, output, .skyHelp, #skyTrack small) {
+  color: var(--pale);
+}
+:root[data-night='yes']
+  #app
+  #environment
+  :is(.skyTabs button.on, [data-layer].on button, #photoRow [data-view].on, #goSleep.set) {
+  background: var(--jamwash);
+  color: var(--jam);
+}
+:root[data-night='yes'] #app #environment :is(#skyPlay, #newCombo button, #importCombo, .landGrid i) {
+  color: var(--paperhome);
+  background: var(--jam);
+}
+:root[data-night='yes']
+  #app
+  #environment
+  :is(#shareSettings summary, .skyLabel button, #myCombos button:last-child) {
+  color: var(--jam);
+}
+:root[data-night='yes']
+  #app
+  #environment
+  :is(
+    #goSleep,
+    .testSound button,
+    #photoRow button,
+    #shareSettings button:not(#importCombo),
+    #newCombo input,
+    #shareSettings input
+  ) {
+  color: var(--ink);
+  background: var(--soft);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+:root[data-night='yes'] #app #environment input::placeholder {
+  color: var(--pale);
+}
+:root[data-night='yes'] #app #workPanel #tabKeys {
+  border-color: var(--line);
+}
+:root[data-night='yes']
+  #app
+  #workPanel
+  :is(
+    .subhead small,
+    .formula small,
+    #glazeNote,
+    .noWorks,
+    .tuneLabel,
+    .paired button,
+    #tabKeys button,
+    #groupPills button,
+    .workNote,
+    output,
+    select
+  ) {
+  color: var(--pale);
+}
+:root[data-night='yes'] #app #workPanel :is(.paired button, .idea, .workName input) {
+  background: var(--soft);
+  color: var(--ink);
+}
+:root[data-night='yes'] #app #workPanel :is(#tabKeys button.on, .formula.on strong) {
+  color: var(--jam);
+}
+:root[data-night='yes'] #app #workPanel :is(.stash, #groupPills button.on) {
+  background: var(--jam);
+  color: var(--paperhome);
+}
+:root[data-night='yes'] #app #workPanel button.eraseWork {
+  background: var(--paperhome);
+  color: var(--ink);
+}
+:root[data-night='yes'] #app #workPanel select option {
+  color: var(--ink);
+  background: var(--paperhome);
+}
+:root[data-night='yes']
+  body
+  :is(
+    #panel input:not([type='range'], [type='checkbox']),
+    #panel select,
+    .psheet .fields select,
+    #panel #credits
+  ) {
+  background: var(--soft);
+  color: var(--ink);
+}
+:root[data-night='yes'] #app #scene #variants {
+  background: #f2ece4e8;
+}
+:root[data-night='yes'] #app #scene #variants button.on {
+  background: #fffdfa;
+  color: #9b2d20;
+}
+:root[data-night='yes'] #app.forward #scene #modes button.on:first-child {
+  color: #882a1f;
+}
+:root[data-night='yes'] #bar .tools #skyOpen.on {
+  color: var(--jam);
+  background: var(--jamwash);
+}
+@media (hover: hover) {
+  :root[data-night='yes']
+    #app
+    :is(#workPanel, #environment)
+    button:not(.on, .combo, .formula, .dye, .stash):enabled:hover {
+    box-shadow: inset 0 0 0 2px var(--jam);
+  }
+  :root[data-night='yes']
+    #app
+    #workPanel
+    :is(.paired button, #tabKeys button, #groupPills button):not(.on):hover {
+    background: var(--soft);
+    color: var(--ink);
+  }
+}
+
+:root[data-night='yes'] #app #workPanel :is(.wDrop, .wDrop select) {
+  background: var(--soft);
+  color: var(--ink);
+}
+
+:root[data-night='yes'] #app #workPanel #decorList button {
+  color: var(--ink);
+  background: var(--soft);
+}
+:root[data-night='yes'] #app #workPanel #decorList button.active {
+  color: var(--jam);
+  background: var(--jamwash);
+}
+#sheetHost form[data-stale] .foot {
+  flex-wrap: wrap;
+}
+#sheetHost form[data-stale] .foot .selected {
+  display: none;
+}
+#sheetHost form[data-stale] .formError {
+  max-height: 34vh;
+  overflow: auto;
+  font-size: 14px;
+}
+#sheetHost form[data-stale] .formError textarea {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  height: 80px;
+  color: var(--ink);
+  background: var(--soft);
+  border: 1px solid var(--line);
+}
+
+:root[data-pomo-skin] #panel #content .primary {
+  background: var(--primary);
+  color: var(--primaryInk);
+}
+:root[data-pomo-skin] #panel details summary,
+:root[data-pomo-skin] #catalog #shelfTop #amount {
+  color: var(--ink);
+}
+:root[data-pomo-skin] .psheet .skinTabs button {
+  transition-property: transform, box-shadow;
+}
+:root[data-pomo-skin] #app #peek .peekRoll .prtext small {
+  color: var(--muted);
+}
+:root[data-pomo-skin] #app #peek .peekRoll .prtext {
+  color: var(--ink);
+}

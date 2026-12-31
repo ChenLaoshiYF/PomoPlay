@@ -8,12 +8,12 @@ def check(s):
  p.set_default_timeout(8000)
  print('runtime',p.evaluate("()=>[navigator.userAgent, lab.stage.renderer?.capabilities.isWebGL2]"))
  expected=p.evaluate('lab.toys.length')
- assert expected>=48 and p.locator('.card').count()==expected
+ assert expected>=60 and p.locator('.card').count()==expected
  assert p.evaluate('lab.toys.every(t=>t.variants.length===3&&window.thumbnails[t.id])')
  assert p.evaluate('new Set(lab.toys.map(t=>t.id)).size===lab.toys.length')
  assert p.locator('#time').inner_text()=='25:00'
  p.locator('#play').click()
- p.locator('[data-toy=cat]').click()
+ p.click('#toyTab');p.locator('[data-toy=cat]').click()
  assert p.evaluate('lab.timer.running')
  p.locator('#like').click()
  p.locator('#filter button').nth(1).click()
@@ -29,7 +29,7 @@ def check(s):
  assert p.evaluate('lab.timer.running')
  p.reload();assert p.evaluate("!!window.lab");p.evaluate("lab.ready")
  assert p.evaluate("lab.timer.running && lab.prefs.faves.includes('cat')")
- p.locator('[data-toy=cat]').click();p.wait_for_timeout(260)
+ p.click('#toyTab');p.locator('[data-toy=cat]').click();p.wait_for_timeout(260)
  ctr=p.locator('#viewport').bounding_box()
  x,y=ctr['x']+ctr['width']/2,ctr['y']+ctr['height']/2
  p.mouse.move(x,y)
