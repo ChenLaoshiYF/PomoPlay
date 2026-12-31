@@ -60,7 +60,7 @@ with sync_playwright() as s:
     js("window.movieTest=document.getElementById('tourMovie');movieTest.muted=true")
     p.tap('[data-desktop=movie]')
     p.wait_for_function("()=>movieTest.currentTime>.12 && movieTest.videoWidth===1280")
-    js("movieTest.textTracks[0].mode='showing'")
+    assert js("movieTest.textTracks[0].mode==='showing'")
     p.wait_for_function("()=>movieTest.textTracks[0].cues?.length>=16")
     assert js("movieTest.duration===52 && getComputedStyle(document.getElementById('desktop')).display==='none'")
     shot('film')

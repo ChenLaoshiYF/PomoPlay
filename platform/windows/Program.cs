@@ -9,8 +9,8 @@ using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 [assembly:AssemblyTitle("番茄小憩 · PomoPlay")]
 [assembly:AssemblyProduct("PomoPlay")]
-[assembly:AssemblyFileVersion("0.7.0.0")]
-[assembly:AssemblyVersion("0.7.0.0")]
+[assembly:AssemblyFileVersion("0.7.1.0")]
+[assembly:AssemblyVersion("0.7.1.0")]
 class Program {
  static string app = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"PomoPlay");
  [DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr value);
@@ -103,7 +103,11 @@ class Program {
     core.NavigationStarting+=(sender,a)=>{if(a.Uri!=page && !(test&&a.Uri==page+"#lab"))a.Cancel=true;};
     core.NewWindowRequested+=(sender,a)=>{
      a.Handled=true;
-     if(a.IsUserInitiated && (a.Uri=="https://chenlaoshiyf.github.io/PomoPlay/" || a.Uri=="https://github.com/ChenLaoshiYF/PomoPlay/releases/latest")){
+     bool guide=false;
+     for(int topic=1;topic<=18;topic++) {
+      if(a.Uri=="https://chenlaoshiyf.github.io/PomoPlay/guide/#"+topic.ToString(System.Globalization.CultureInfo.InvariantCulture)){guide=true;break;}
+     }
+     if(a.IsUserInitiated && (guide || a.Uri=="https://chenlaoshiyf.github.io/PomoPlay/" || a.Uri=="https://github.com/ChenLaoshiYF/PomoPlay/releases/latest")){
       try{System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(a.Uri){UseShellExecute=true});}
       catch(System.ComponentModel.Win32Exception){MessageBox.Show("请复制网址到浏览器打开："+a.Uri);}
      }

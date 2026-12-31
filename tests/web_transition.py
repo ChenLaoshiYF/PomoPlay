@@ -3,18 +3,24 @@
 This extra check reads the first deployment from a local git checkout which
 contains the gh-pages history. It never requests production data.
 """
-import subprocess, re, functools, threading, hashlib
+import subprocess, re, functools, threading, hashlib, argparse
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit
 from view import P, VOID, launch, sync_playwright
 
 first='c061f1f26028a90ea148e4d107a53755d6eb7c5d'
+args=argparse.ArgumentParser(description=__doc__)
+args.add_argument('--streamed',action='store_true',help='Use the incremental 0.7.0 deployment with media cached individually.')
+streamed=args.parse_args().streamed
+if streamed:first='30a7e10031ffa35b5c881d02dc05568b5d7fe371'
 root=P/'dist/site'
 def old(name):
     return subprocess.check_output(['git','show',first+':play/'+name],cwd=P)
 before=old('index.html')
 worker=old('sw.js')
-assert hashlib.sha256(before).hexdigest()=='992746dc63fc1d2ea7c75bfcb34c0804f015dd7015c13c40f8510adbde1f09f4'
+expected=('f288362d6cee844e7d24e5dd70b4264a4a48cbbafb74ebf903cd962becf51f0e' if streamed
+          else '992746dc63fc1d2ea7c75bfcb34c0804f015dd7015c13c40f8510adbde1f09f4')
+assert hashlib.sha256(before).hexdigest()==expected
 new=(root/'play/index.html').read_text('utf8')
 marker=re.search('<meta name="pomo-web" content="(.*?)">',new)[1]
 entries={f.name for f in (root/'play/kit').iterdir()}
@@ -61,14 +67,19 @@ with sync_playwright() as s:
     p.wait_for_selector('#planner .taskRow')
     p.tap('#settings')
     p.wait_for_function("()=>document.querySelector('#webCache').innerText.includes('已缓存')")
+    if streamed:
+        p.wait_for_function("()=>document.querySelector('#webCache').innerText.includes('已缓存全部')")
+        assert {e.split('/')[-1] for e in events if '/kit/' in e}==entries
+    offset=len(events)
     latest=True
     p.tap('#webCheck')
     p.wait_for_function("()=>document.querySelector('#webCache').innerText.includes('关闭所有')")
     assert p.evaluate("navigator.serviceWorker.getRegistration().then(r=>r.waiting?.state)")=='installed'
     assert p.locator('meta[name=pomo-web]').get_attribute('content')!=marker
-    downloads=[e.split('/')[-1] for e in events if '/kit/' in e]
+    downloads=[e.split('/')[-1] for e in events[offset:] if '/kit/' in e]
     print('Update transfers',downloads,flush=True)
-    assert len(downloads)==1 and downloads[0].endswith('.js')
+    if streamed:assert not downloads
+    else:assert len(downloads)==1 and downloads[0].endswith('.js')
     p.close()
     ctx.set_offline(True)
     p=page()
@@ -84,8 +95,8 @@ with sync_playwright() as s:
       return [names.length,keys.filter(r=>r.url.includes('/kit/')).map(r=>r.url.split('/').pop())]
     }""")
     assert records[0]==1 and set(records[1])==entries and not errors,(len(records[1]),errors)
-    p.screenshot(path=VOID/'web-migration.png')
-    print('Migrated',len(entries)-1,'assets from the cached release. Offline first launch retained the task and running timer.')
+    p.screenshot(path=VOID/('web-upgrade.png' if streamed else 'web-migration.png'))
+    print('Migrated',len(entries)-len(downloads),'assets from the cached release. Offline first launch retained the task and running timer.')
  finally:
     b.close()
     server.shutdown()

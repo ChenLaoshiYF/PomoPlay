@@ -36,7 +36,7 @@ with tempfile.TemporaryDirectory(prefix='pomo-mac-') as t:
  for i,(cpu,sub,data) in enumerate(binary):
   start=len(fat);struct.pack_into('>IIIII',fat,8+20*i,cpu,sub,start,len(data),14);fat.extend(data)
   if i==0:fat.extend(bytes(-len(fat)%16384))
- info=dict(CFBundleIdentifier='cn.yifan.pomoplay',CFBundleName='PomoPlay',CFBundleDisplayName='番茄小憩',CFBundlePackageType='APPL',CFBundleExecutable='PomoPlay',CFBundleVersion='7',CFBundleShortVersionString='0.7.0',NSCameraUsageDescription='仅在你开启桌钟双眼跟随后，用摄像头在本机计算相对视点。退出或切至后台即关闭，不保留影像。',CFBundleIconFile='PomoPlay.icns',LSMinimumSystemVersion='12.0',NSHighResolutionCapable=True,NSPrincipalClass='NSApplication',CFBundleDevelopmentRegion='zh_CN')
+ info=dict(CFBundleIdentifier='cn.yifan.pomoplay',CFBundleName='PomoPlay',CFBundleDisplayName='番茄小憩',CFBundlePackageType='APPL',CFBundleExecutable='PomoPlay',CFBundleVersion='8',CFBundleShortVersionString='0.7.1',NSCameraUsageDescription='仅在你开启桌钟双眼跟随后，用摄像头在本机计算相对视点。退出或切至后台即关闭，不保留影像。',CFBundleIconFile='PomoPlay.icns',LSMinimumSystemVersion='12.0',NSHighResolutionCapable=True,NSPrincipalClass='NSApplication',CFBundleDevelopmentRegion='zh_CN')
  with zipfile.ZipFile(root/'dist/PomoPlay-macOS.zip','w') as z:
   def add(path,data,mode=0o644):
    item=zipfile.ZipInfo('PomoPlay.app/Contents/'+path);item.create_system=3;item.external_attr=(0o100000|mode)<<16

@@ -23,7 +23,7 @@
         ><img src="icon.png" width="44" height="44" alt="" />番茄小憩 <span>PomoPlay</span></a
       >
       <nav aria-label="主导航">
-        <a href="#tour">使用一览</a><a href="#looks">皮肤与摆件</a><a href="#download">下载</a>
+        <a href="guide/">玩法图解</a><a href="#tour">使用一览</a><a href="#looks">皮肤与摆件</a><a href="#download">下载</a>
       </nav>
       <a class="repo" href="https://github.com/ChenLaoshiYF/PomoPlay"
         >GitHub <span aria-hidden="true">↗</span></a
@@ -32,8 +32,8 @@
     <main>
       <section class="wrap hero" aria-label="番茄小憩">
         <div class="copy">
-          <a class="release" href="https://github.com/ChenLaoshiYF/PomoPlay/releases/tag/v0.7.0"
-            ><i></i>0.7.0　<span>新皮肤、折叠桌钟与手记</span> ›</a
+          <a class="release" href="https://github.com/ChenLaoshiYF/PomoPlay/releases/tag/v0.7.1"
+            ><i></i>0.7.1　<span>玩法图解、换肤与折叠桌钟</span> ›</a
           >
           <h1>
             专心一会儿。<br /><em
@@ -53,7 +53,7 @@
             <a class="action" href="play/">打开网页版 <span aria-hidden="true">↗</span></a
             ><a class="outline" href="#download">下载应用 <span aria-hidden="true">↓</span></a>
           </div>
-          <small>免费开源　·　无需账号　·　记录保存在本机</small>
+          <small>免费开源　·　记录保存在本机　·　<a class="readGuide" href="guide/">玩法图解 ↗</a></small>
         </div>
         <div id="preview" data-chosen="0">
           <div class="doodle" aria-hidden="true">
@@ -135,9 +135,8 @@
           </video>
           <p id="movieError" hidden>
             视频暂时没有载入。<a
-              href="https://github.com/ChenLaoshiYF/PomoPlay/releases/download/v0.7.0/PomoPlay-Preview.mp4"
-              >下载完整版 ↗</a
-            >
+              href="https://github.com/ChenLaoshiYF/PomoPlay/releases/download/v0.7.1/PomoPlay-Preview.mp4"
+              >下载完整版 ↗</a> · <a href="guide/?tour=text">看 17 个片段的文字步骤 ↗</a>
           </p>
         </figure>
         <div class="chapters">
@@ -218,39 +217,39 @@
       </section>
 
       <section class="wrap downloads" id="download">
-        <span class="eyebrow">PomoPlay　/　0.7.0</span>
+        <span class="eyebrow">PomoPlay　/　0.7.1</span>
         <div class="annotation">
           <h2>带走番茄小憩。</h2>
-          <a href="https://github.com/ChenLaoshiYF/PomoPlay/releases/tag/v0.7.0">更新说明与校验文件 ↗</a>
+          <a href="https://github.com/ChenLaoshiYF/PomoPlay/releases/tag/v0.7.1">更新说明与校验文件 ↗</a>
         </div>
         <div class="downloadList">
           <a href="play/"
             ><strong>网页版</strong><span>先开计时和计划，素材分批下载。可安装到主屏幕。</span
             ><b>立即体验 ↗</b></a
           >
-          <a href="https://github.com/ChenLaoshiYF/PomoPlay/releases/download/v0.7.0/PomoPlay.exe"
+          <a href="https://github.com/ChenLaoshiYF/PomoPlay/releases/download/v0.7.1/PomoPlay.exe"
             ><strong>Windows</strong><span>x64 便携版，需要 WebView2。未签发行者证书。</span><b>EXE ↓</b></a
           >
-          <a href="https://github.com/ChenLaoshiYF/PomoPlay/releases/download/v0.7.0/PomoPlay-Android.apk"
+          <a href="https://github.com/ChenLaoshiYF/PomoPlay/releases/download/v0.7.1/PomoPlay-Android.apk"
             ><strong>Android</strong><span>Android 8 起，建议更新系统 WebView。测试签名。</span
             ><b>APK ↓</b></a
           >
-          <a href="https://github.com/ChenLaoshiYF/PomoPlay/releases/download/v0.7.0/PomoPlay-macOS.zip"
+          <a href="https://github.com/ChenLaoshiYF/PomoPlay/releases/download/v0.7.1/PomoPlay-macOS.zip"
             ><strong>macOS</strong><span>Mac 12 起，Intel 与 Apple Silicon。未经公证及 Mac 实机验证。</span
             ><b>ZIP ↓</b></a
           >
           <a
-            href="https://github.com/ChenLaoshiYF/PomoPlay/releases/download/v0.7.0/PomoPlay-HarmonyOS-Stage.zip"
+            href="https://github.com/ChenLaoshiYF/PomoPlay/releases/download/v0.7.1/PomoPlay-HarmonyOS-Stage.zip"
             ><strong>HarmonyOS</strong
             ><span>Stage 源工程，需自行在 DevEco Studio 配置设备签名。商用鸿蒙未实测。</span
             ><b>工程 ZIP ↓</b></a
           >
           <a
-            href="https://github.com/ChenLaoshiYF/PomoPlay/releases/download/v0.7.0/PomoPlay-OpenHarmony-unsigned.hap"
+            href="https://github.com/ChenLaoshiYF/PomoPlay/releases/download/v0.7.1/PomoPlay-OpenHarmony-unsigned.hap"
             ><strong>OpenHarmony</strong><span>开发测试用，未签名。不能直接在普通手机安装。</span
             ><b>HAP ↓</b></a
           >
-          <a href="https://github.com/ChenLaoshiYF/PomoPlay/releases/download/v0.7.0/PomoPlay.html"
+          <a href="https://github.com/ChenLaoshiYF/PomoPlay/releases/download/v0.7.1/PomoPlay.html"
             ><strong>单文件离线版</strong><span>下载到本机后在近期版 Edge 或 Chrome 打开。</span
             ><b>HTML ↓</b></a
           >
@@ -266,7 +265,7 @@
           <summary>网页、相机和离线数据怎么处理？</summary>
           <p>
             网页由 GitHub Pages
-            托管。首次打开先加载约 1.84 MB 的主文件，图片和声音分批保存。在「偏好设置」可暂停下载，显示「已缓存全部」后可离线使用。浏览器开启省流量时，点「保存所有离线素材」即可补齐。计划、手记、作品和相机画面不会由本应用上传。网页存档由浏览器按网站来源管理。双眼跟随默认关闭，退出桌钟或进入后台后会停止取景。网页关闭或被系统挂起时无法保证响铃。
+            托管。首次打开先加载约 1.87 MB 的主文件，图片和声音分批保存。在「偏好设置」可暂停下载，显示「已缓存全部」后可离线使用。浏览器开启省流量时，点「保存所有离线素材」即可补齐。计划、手记、作品和相机画面不会由本应用上传。网页存档由浏览器按网站来源管理。双眼跟随默认关闭，退出桌钟或进入后台后会停止取景。网页关闭或被系统挂起时无法保证响铃。
           </p>
         </details>
         <details>
@@ -283,7 +282,7 @@
       <div class="wrap">
         <b>开发人员　小陈同学和小余同学</b
         ><a href="https://github.com/ChenLaoshiYF/PomoPlay/issues">反馈问题 ↗</a
-        ><a href="notices.txt">第三方许可</a
+        ><a href="guide/">玩法图解</a><a href="notices.txt">第三方许可</a
         ><a href="https://github.com/ChenLaoshiYF/PomoPlay">MIT · 源码 ↗</a>
       </div>
     </footer>

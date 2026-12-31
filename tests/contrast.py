@@ -1,5 +1,6 @@
 """Check colour pairs for text in small opaque and translucent surfaces.
-Photographs, gradients, filters, canvas, borders and artwork need visual QA.
+Test opaque gradient stops and midpoints. Photographs, transparent gradients,
+filters, canvas, borders and artwork still need visual QA.
 """
 from view import VOID,sync_playwright,launch,attach
 import json
@@ -8,7 +9,7 @@ const lum=c=>[.2126,.7152,.0722].reduce((s,k,i)=>s+k*((c[i]/255<=.04045)?c[i]/32
 const decode=x=>x.startsWith('rgb')?x.match(/\d+(?:\.\d+)?/g).map(Number):null
 const over=(fore,back,a)=>fore.slice(0,3).map((v,i)=>v*a+back[i]*(1-a))
 const data=[],seen=new Set()
-for(const el of document.querySelectorAll('#bar *,#planner *,#peek *,#mask *,#sheetHost *,#catalog *,#foldDesk *,#environment *,#workOverlay *,#workPanel *,[data-tab],#quickOps *')){
+for(const el of document.querySelectorAll('#play,#timerActions *,#finish *,#bar *,#planner *,#peek *,#mask *,#sheetHost *,#catalog *,#foldDesk *,#environment *,#workOverlay *,#workPanel *,[data-tab],#quickOps *')){
  if(!el.offsetWidth||!el.offsetHeight||el.closest('[inert],[hidden],:disabled,svg,option')||
     ![...el.childNodes].some(n=>n.nodeType===3&&n.textContent.trim()))continue
  const fc=getComputedStyle(el)
@@ -16,19 +17,30 @@ for(const el of document.querySelectorAll('#bar *,#planner *,#peek *,#mask *,#sh
  const fg=decode(fc.color)
  if(!fg)continue
  const stack=[]
- let skip=false
+ let skip=false,gradient=null
  for(let n=el;n;n=n.parentElement){
     const cs=getComputedStyle(n)
-    if(cs.backgroundImage!=='none'||cs.opacity==0){skip=true;break}
+    if(cs.opacity==0){skip=true;break}
+    if(cs.backgroundImage!=='none'){
+       const stops=cs.backgroundImage.match(/rgba?\([^)]+\)/g)?.map(decode) || []
+       if(!/^(linear|radial)-gradient\(/.test(cs.backgroundImage)||stops.length<2||stops.some(s=>!s||(s[3]??1)!==1)){skip=true;break}
+       gradient=stops.concat(stops.slice(1).map((s,i)=>over(stops[i],s,.5)))
+       break
+    }
     const bg=decode(cs.backgroundColor)
     if(!bg){skip=true;break}
     stack.push(bg)
     if((bg[3]??1)===1)break
  }
- if(skip||!stack.length||(stack.at(-1)[3]??1)!==1)continue
- const bg=stack.reverse().reduce((acc,v)=>over(v,acc,v[3]??1))
- const foreground=over(fg,bg,(fg[3]??1)*+fc.opacity)
- const l=lum(foreground),m=lum(bg),score=(Math.max(l,m)+.05)/(Math.min(l,m)+.05)
+ if(skip||(!gradient&&(!stack.length||(stack.at(-1)[3]??1)!==1)))continue
+ stack.reverse()
+ const candidates=(gradient||[stack.shift()]).map(start=>{
+   const bg=stack.reduce((acc,v)=>over(v,acc,v[3]??1),start)
+   const foreground=over(fg,bg,(fg[3]??1)*+fc.opacity)
+   const l=lum(foreground),m=lum(bg)
+   return {bg,score:(Math.max(l,m)+.05)/(Math.min(l,m)+.05)}
+ })
+ const {bg,score}=candidates.sort((a,b)=>a.score-b.score)[0]
  const size=parseFloat(fc.fontSize)
  const threshold=(size>=24||size>=18.66&&Number(fc.fontWeight)>=700)?3:4.5
  const pair=fg.join()+' | '+bg.map(Math.round).join()
@@ -56,6 +68,9 @@ with sync_playwright() as s:
        js('n=>{lab.book.edit(db=>{db.skin=n},["skin"]);lab.open(null)}',skin)
        check('home')
        p.tap('#settings');check('settings')
+       p.tap('#helpSettings');check('help-list')
+       p.tap('#helpTopic3');check('help-detail')
+       p.tap('#helpBack');p.tap('#helpBack')
        p.tap('#skinSettings');check('skins');p.tap('[data-skins=limited]');check('limited');act('cancel')
        if skin not in [0,3,6,7,9,14,16]:continue
        for n,m in [(0,0),(0,1),(1,0),(2,0),(3,1),(4,1),(5,0),(6,0)]:
@@ -94,5 +109,5 @@ with sync_playwright() as s:
    if tag in seen:continue
    print(k,screen,tag,score,pair,label)
    seen.add(tag)
- print(len(findings),'failing flat text colours')
+ print(len(findings),'failing text pairs on flat fills or opaque gradient samples')
  assert not findings

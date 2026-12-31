@@ -117,9 +117,15 @@ public final class MainActivity extends Activity {
   @JavascriptInterface public void document(String name,String text){runOnUiThread(()->files.save(name,text));}
   @JavascriptInterface public float hinge(){return degrees;}
   @JavascriptInterface public void website(final boolean updates){
+   openOfficial(updates?"https://github.com/ChenLaoshiYF/PomoPlay/releases/latest":"https://chenlaoshiyf.github.io/PomoPlay/");
+  }
+  @JavascriptInterface public void guide(final int topic){
+   if(topic>=1 && topic<=18) openOfficial("https://chenlaoshiyf.github.io/PomoPlay/guide/#"+topic);
+  }
+  private void openOfficial(final String target){
    runOnUiThread(new Runnable(){public void run(){
     if(!resumed||web==null||!PAGE.equals(web.getUrl()))return;
-    Uri uri=Uri.parse(updates?"https://github.com/ChenLaoshiYF/PomoPlay/releases/latest":"https://chenlaoshiyf.github.io/PomoPlay/");
+    Uri uri=Uri.parse(target);
     try{startActivity(new Intent(Intent.ACTION_VIEW,uri));}catch(RuntimeException ignored){}
    }});
   }

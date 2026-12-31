@@ -2,6 +2,7 @@
   display: flex;
   align-items: center;
   background: linear-gradient(120deg, #f2ede4, #ece5da);
+  color: #423025;
   border-radius: 17px;
   gap: 24px;
   padding: 16px 21px;
@@ -52,9 +53,12 @@
   border-radius: 50%;
   border: 1px solid #40281321;
 }
+.sliceList strong {
+  color: #423025;
+}
 .sliceList small {
   margin-left: auto;
-  color: #766354;
+  color: #695749;
   font-size: 12px;
 }
 #glazeMaterials {

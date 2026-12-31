@@ -69,7 +69,7 @@ struct Index {
           return true;
         })
         .fileAccess(false)
-        .javaScriptProxy({ object: this.bridge, name: 'SoftideTouch', methodList: ['pulse', 'feel', 'website', 'camera', 'document'], controller: this.controller })
+        .javaScriptProxy({ object: this.bridge, name: 'SoftideTouch', methodList: ['pulse', 'feel', 'website', 'guide', 'camera', 'document'], controller: this.controller })
     }.width('100%').height('100%').backgroundColor('#FAF9F5')
   }
 }

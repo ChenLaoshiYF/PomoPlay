@@ -232,6 +232,15 @@ em svg {
   background: #fff9;
   border: 1px solid #62483144;
 }
+.readGuide {
+  color: #ad3923;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  display: inline-block;
+  padding: 11px 0;
+  margin: -11px 0;
+}
 .copy small {
   color: var(--muted);
   font-size: 13px;

@@ -21,7 +21,7 @@ def generate(d,oh):
   if not p:config['modelVersion']=ver
   write(p+'oh-package.json5',config)
  write('hvigor/hvigor-config.json5',dict(modelVersion=ver,dependencies={}))
- write('AppScope/app.json5',dict(app=dict(bundleName='cn.yifan.pomoplay',vendor='PomoPlay',versionCode=7,versionName='0.7.0',icon='$media:mark',label='$string:app_name')))
+ write('AppScope/app.json5',dict(app=dict(bundleName='cn.yifan.pomoplay',vendor='PomoPlay',versionCode=8,versionName='0.7.1',icon='$media:mark',label='$string:app_name')))
  mod='entry/src/main/'
  ability=dict(name='EntryAbility',srcEntry='./ets/entryability/EntryAbility.ets',exported=True,launchType='singleton',orientation='auto_rotation_restricted',icon='$media:mark',label='$string:app_name',startWindowIcon='$media:mark',startWindowBackground='$color:launch',skills=[dict(entities=['entity.system.home'],actions=['ohos.want.action.home'])])
  write(mod+'module.json5',dict(module=dict(name='entry',type='entry',mainElement='EntryAbility',deviceTypes=['default' if oh else 'phone','tablet','2in1'],deliveryWithInstall=True,installationFree=False,pages='$profile:main_pages',abilities=[ability],requestPermissions=[dict(name='ohos.permission.VIBRATE'),dict(name='ohos.permission.CAMERA',reason='$string:eye_camera',usedScene=dict(abilities=['EntryAbility'],when='inuse'))])))

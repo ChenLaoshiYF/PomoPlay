@@ -69,6 +69,7 @@ group('desktop', (id) => {
     if (!movie.hasAttribute('src') || movie.error) {
       movie.querySelector('track').src = 'media/tour.vtt'
       movie.src = 'media/tour.mp4'
+      if (movie.textTracks?.[0]) movie.textTracks[0].mode = 'showing'
     }
     if (movie.ended) movie.currentTime = 0
     movie.play().catch(() => {

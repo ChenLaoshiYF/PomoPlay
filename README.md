@@ -1,8 +1,10 @@
 # 番茄小憩 · PomoPlay
 
-[打开网页版](https://chenlaoshiyf.github.io/PomoPlay/play/) · [下载 0.7.0](https://github.com/ChenLaoshiYF/PomoPlay/releases/tag/v0.7.0) · [官网与互动演示](https://chenlaoshiyf.github.io/PomoPlay/) · [52 秒有声演示](https://github.com/ChenLaoshiYF/PomoPlay/releases/download/v0.7.0/PomoPlay-Preview.mp4) · [使用说明](docs/0.7.0.md) · [测试记录](docs/0.7-验收.md) · [交互研究](docs/0.7-交互研究.md)
+[打开网页版](https://chenlaoshiyf.github.io/PomoPlay/play/) · [下载 0.7.1](https://github.com/ChenLaoshiYF/PomoPlay/releases/tag/v0.7.1) · [官网与互动演示](https://chenlaoshiyf.github.io/PomoPlay/) · [52 秒有声演示](https://github.com/ChenLaoshiYF/PomoPlay/releases/download/v0.7.1/PomoPlay-Preview.mp4) · [玩法图解](https://chenlaoshiyf.github.io/PomoPlay/guide/) · [使用说明](docs/0.7.1.md) · [测试记录](docs/0.7-验收.md) · [交互研究](docs/0.7-交互研究.md)
 
 开发人员　小陈同学和小余同学
+
+找不到按钮时，从右上角「偏好设置 → 玩法与按钮」进去，或在主界面按 `?`。搜「换鞋」「三层」「短休」都可以。从说明底部直接去对应功能。文字说明可以离线用，图解在官网打开。
 
 从四象限里挑一件事，点它旁边的三角形。番茄钟开始走，任务留在手边。突然想到明天要带伞，按 `J` 记一句，回去接着做。休息时换一场雨，听咸鸭蛋的壳在指下裂开。
 
@@ -26,12 +28,12 @@
 | 平台 | 下载 | 使用说明 |
 | --- | --- | --- |
 | 在线与安装到主屏幕 | [打开应用](https://chenlaoshiyf.github.io/PomoPlay/play/) | 先打开计时和计划，再分批加载素材。「偏好设置」可暂停或继续下载。等提示「已缓存全部」后再断网。 |
-| Windows x64 | [便携 EXE](https://github.com/ChenLaoshiYF/PomoPlay/releases/download/v0.7.0/PomoPlay.exe) | 双击启动，依赖 WebView2 Runtime。无发行者签名。 |
-| 浏览器 | [离线 HTML](https://github.com/ChenLaoshiYF/PomoPlay/releases/download/v0.7.0/PomoPlay.html) | 下载后用近期版本的 Edge 或 Chrome 打开，无需服务器。 |
-| Android | [测试版 APK](https://github.com/ChenLaoshiYF/PomoPlay/releases/download/v0.7.0/PomoPlay-Android.apk) | Android 8.0 起，需要较新的系统 WebView。使用测试签名，已在 Android 14 模拟器安装和操作。 |
-| macOS | [双架构 ZIP](https://github.com/ChenLaoshiYF/PomoPlay/releases/download/v0.7.0/PomoPlay-macOS.zip) | 面向 macOS 12 及以上版本，含 Intel 与 Apple Silicon 两种架构和独立网页。未经 Mac 实机验证、Developer ID 签名和公证。系统拦截时可打开包里的网页。 |
-| HarmonyOS | [Stage 工程](https://github.com/ChenLaoshiYF/PomoPlay/releases/download/v0.7.0/PomoPlay-HarmonyOS-Stage.zip) | 用 DevEco Studio 配置设备签名并构建。商用鸿蒙手机未实测。 |
-| OpenHarmony | [未签名 HAP](https://github.com/ChenLaoshiYF/PomoPlay/releases/download/v0.7.0/PomoPlay-OpenHarmony-unsigned.hap) | 供开发测试，需要匹配的系统和本地签名。本版本未经真机测试。 |
+| Windows x64 | [便携 EXE](https://github.com/ChenLaoshiYF/PomoPlay/releases/download/v0.7.1/PomoPlay.exe) | 双击启动，依赖 WebView2 Runtime。无发行者签名。 |
+| 浏览器 | [离线 HTML](https://github.com/ChenLaoshiYF/PomoPlay/releases/download/v0.7.1/PomoPlay.html) | 下载后用近期版本的 Edge 或 Chrome 打开，无需服务器。 |
+| Android | [测试版 APK](https://github.com/ChenLaoshiYF/PomoPlay/releases/download/v0.7.1/PomoPlay-Android.apk) | Android 8.0 起，需要较新的系统 WebView。使用测试签名，已在 Android 14 模拟器安装和操作。 |
+| macOS | [双架构 ZIP](https://github.com/ChenLaoshiYF/PomoPlay/releases/download/v0.7.1/PomoPlay-macOS.zip) | 面向 macOS 12 及以上版本，含 Intel 与 Apple Silicon 两种架构和独立网页。未经 Mac 实机验证、Developer ID 签名和公证。系统拦截时可打开包里的网页。 |
+| HarmonyOS | [Stage 工程](https://github.com/ChenLaoshiYF/PomoPlay/releases/download/v0.7.1/PomoPlay-HarmonyOS-Stage.zip) | 用 DevEco Studio 配置设备签名并构建。商用鸿蒙手机未实测。 |
+| OpenHarmony | [未签名 HAP](https://github.com/ChenLaoshiYF/PomoPlay/releases/download/v0.7.1/PomoPlay-OpenHarmony-unsigned.hap) | 供开发测试，需要匹配的系统和本地签名。本版本未经真机测试。 |
 
 ## 试试手感
 
@@ -96,7 +98,7 @@ npm run build
 npm test
 ```
 
-离线单文件是 `dist/index.html`。另外运行 `npm run site` 可构建官网及 `dist/site/play/`，用 HTTP 在本机预览，发布时以 `dist/site` 为站点根目录。离线安装需要 localhost 或 HTTPS。当前主分支的网页首份 HTML 约 1.84 MB，另有约 10.7 MB 的静态素材。省流量模式下默认按需加载。升级时复用已有素材，并等旧窗口全部关闭后再切换。单文件 HTML 与各原生包继续内嵌全部素材。官网截图来自 `python tests/showcase.py publish`，更新截图需要 Playwright、Edge、Pillow 和 ffmpeg。`python tests/tour.py --publish` 用同一套示例日程渲染演示，并更新网站用的压缩版视频。
+离线单文件是 `dist/index.html`。另外运行 `npm run site` 可构建官网及 `dist/site/play/`，用 HTTP 在本机预览，发布时以 `dist/site` 为站点根目录。离线安装需要 localhost 或 HTTPS。当前主分支的网页首份 HTML 约 1.87 MB，另有约 10.7 MB 的静态素材。省流量模式下默认按需加载。升级时复用已有素材，并等旧窗口全部关闭后再切换。单文件 HTML 与各原生包继续内嵌全部素材。官网截图来自 `python tests/showcase.py publish`，更新截图需要 Playwright、Edge、Pillow 和 ffmpeg。`python tests/tour.py --publish` 用同一套示例日程渲染演示，并更新网站用的压缩版视频。
 
 重编材料内核使用 `npm run kernel`。重编视点估计内核用 `python tools/vision.py`，可追加已下载的 YuNet ONNX 路径，脚本会核对固定版本的 SHA-256。二者需要 Rust 和 `wasm32-unknown-unknown` 标准库，完成后重新构建页面。
 

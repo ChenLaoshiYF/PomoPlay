@@ -977,6 +977,12 @@ export function Workshop({
     random: chooseRecipe,
     stats,
     selectTab,
+    async showCoat() {
+      if (!cls()) await open()
+      if (!live()) return
+      selectTab(4)
+      if (innerWidth < 860 || innerHeight <= 545) sheet(true)
+    },
     select: equip,
     is: cls,
     keep,

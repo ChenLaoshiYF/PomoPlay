@@ -279,7 +279,7 @@
 }
 :is(#planner, #peek, .psheet) .hot,
 #planner .begin {
-  background: linear-gradient(#f96949, #d63b25);
+  background: linear-gradient(#cf3a29, #bc271b 88%);
   color: #fff;
   padding: 0 16px;
   gap: 5px;

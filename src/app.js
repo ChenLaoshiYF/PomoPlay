@@ -45,12 +45,14 @@ import notices from '../THIRD_PARTY_NOTICES.txt'
 import { logo } from './logo.js'
 import { drops } from './drops.js'
 import { glyph } from './controls.js'
-import { Desk, about } from './desk.js'
+import { Desk, about, website } from './desk.js'
+import { helpButton, installHelp, showHelp } from './help/index.js'
 import { restContext } from './rituals.js'
 import { Planner } from './planner.js'
 const $ = (id) => document.getElementById(id),
   all = (s) => Array.from(document.querySelectorAll(s))
 const icon = (o) => createElement(o).outerHTML
+installHelp()
 function ctrl(id, o, action, label = '') {
   const b = $(id)
   b.innerHTML = icon(o) + label
@@ -102,6 +104,7 @@ let world,
   toastHandle = null,
   prevLevel = 0.62,
   returnFocus = null,
+  helpBack = null,
   homeScroll = 0,
   lastDisplay = '',
   filterText = '',
@@ -267,6 +270,7 @@ function activate(t, minutes = 0, topic = '') {
   })
 }
 function dialog(title, html) {
+  helpBack = null
   returnFocus = document.activeElement
   $('mask').hidden = false
   $('finish').hidden = true
@@ -274,9 +278,11 @@ function dialog(title, html) {
   $('foldDesk').inert = true
   $('panelTitle').textContent = title
   $('content').innerHTML = html
+  $('panel').scrollTop = 0
   $('close').focus()
 }
 function close() {
+  helpBack = null
   if ($('panel').contains(window.getSelection()?.anchorNode)) window.getSelection()?.removeAllRanges()
   $('mask').hidden = true
   app.inert = desk.shown || planner.modal
@@ -341,6 +347,49 @@ function updateSound() {
   $('volume').title = off ? '开启声音' : '静音'
   $('volume').setAttribute('aria-label', $('volume').title)
 }
+function helpRoutes() {
+  return {
+    home: () => view('home'),
+    time: edit,
+    skins: () => planner.action('skins'),
+    pet: () => planner.action('pet'),
+    figures: () => planner.action('figures'),
+    cat: () => {
+      if (chosen?.id !== 'cat') open(toys.find((t) => t.id === 'cat'))
+      else view('play')
+    },
+    coat: () => bench.showCoat(),
+    audio: () => world.show(1),
+    ritual: () => planner.action('ritual'),
+    today: () => planner.today(),
+    jot: () => planner.action('jot'),
+    stats: () => planner.navigate(4, 1),
+    desk: () => desk.enter(),
+    eye: () => {
+      desk.enter()
+      if (desk.shown && $('calibrate').hidden) $('foldAngle').click()
+    },
+    device: settings,
+    settings: () => planner.action('settings'),
+    cache: () => {
+      settings()
+      const target = $('webCache') || $('panel').querySelector('.pInfo')
+      target?.scrollIntoView({ block: 'center' })
+    },
+    return: () => {},
+  }
+}
+function help(fromSettings = false, initial) {
+  const routes = helpRoutes()
+  helpBack = showHelp({
+    initial,
+    dialog,
+    close,
+    website,
+    go: (id) => routes[id](),
+    back: fromSettings ? settings : null,
+  })
+}
 function settings() {
   const range = (k, text, min, max) =>
     '<label class="row">' +
@@ -368,11 +417,15 @@ function settings() {
       pin(themeAt(book.db.skin)) +
       '<span><strong>外观与皮肤</strong><small>' +
       themeAt(book.db.skin).name +
-      ' · 18 套可选</small></span>›</button><button id="figureSettings" class="quiet">计时摆件　' +
+      ' · 18 套可选</small></span>›</button><div id="quickSettings"><button id="figureSettings" class="quiet"><span>' +
+      icon(Timer) +
+      '计时摆件</span><small>' +
       display(book.db.settings.figure).name +
-      '　›</button>' +
+      '</small></button>' +
+      helpButton() +
+      '</div>' +
       about +
-      '<button id="deskSettings" class="quiet">打开折叠桌钟 ↗</button><button id="fullSettings" class="quiet">切换全屏 ↗</button>' +
+      '<div id="screenSettings"><button id="deskSettings" class="quiet">打开折叠桌钟 ↗</button><button id="fullSettings" class="quiet">切换全屏 ↗</button></div>' +
       check('autoFold', '半折时自动进入桌钟') +
       native.settings +
       web.settings +
@@ -383,10 +436,14 @@ function settings() {
       '<label class="row">画面精度<select id="quality"><option value="0">自动</option><option value="1">省电</option><option value="2">高清</option></select></label>' +
       range('softness', '揉捏深度', 65, 135) +
       range('speed', '恢复速度', 60, 150) +
-      '<p>轻点番茄钟的时间可以改分钟数。键盘空格控制计时，J 随手记，R 重玩，F 进入沉浸，Esc 返回。手机振动取决于系统和硬件。</p><p>当前渲染方式为' +
+      '<p>轻点番茄钟的时间可以改分钟数。键盘空格控制计时，J 随手记，R 重玩，F 进入沉浸，Esc 返回。按问号查玩法与按钮。手机振动取决于系统和硬件。</p><p>当前渲染方式为' +
       (stage.renderer ? 'WebGL 3D' : '软件渲染，画质简化') +
-      '。偏好和进度仅保存在本机。应用关闭或被系统挂起时，返回后会校正计时，期间可能听不到提示音。</p><details><summary>番茄小憩 0.7.0 · 第三方许可</summary><pre id="credits"></pre></details><button class="primary" id="done">完成</button>',
+      '。偏好和进度仅保存在本机。应用关闭或被系统挂起时，返回后会校正计时，期间可能听不到提示音。</p><details><summary>番茄小憩 0.7.1 · 第三方许可</summary><pre id="credits"></pre></details><button class="primary" id="done">完成</button>',
   )
+  bind($('helpSettings'), () => {
+    close()
+    help(true)
+  })
   bind($('skinSettings'), () => {
     close()
     planner.action('skins')
@@ -680,6 +737,7 @@ function view(name) {
   document.querySelector('main').scrollTop = 0
 }
 function goBack() {
+  if (!$('mask').hidden && helpBack) return helpBack()
   if (!$('mask').hidden) close()
   else if (desk.back()) return true
   else if (world?.back()) return true
@@ -829,14 +887,14 @@ $('filter').addEventListener(
   { passive: false },
 )
 document.addEventListener('keydown', (e) => {
-  if (e.defaultPrevented || planner.modal) return
+  if (e.defaultPrevented || e.isComposing || planner.modal) return
   if (e.key === 'Escape') {
     goBack()
     return
   }
   if (!$('mask').hidden) {
     if (e.key === 'Tab') {
-      const list = Array.from($('panel').querySelectorAll('button,input,select')),
+      const list = Array.from($('panel').querySelectorAll('button,input,select,textarea,a[href],summary')).filter(el=>!el.disabled && el.getClientRects().length && el.tabIndex>=0),
         i = list.indexOf(document.activeElement)
       if ((e.shiftKey && i <= 0) || (!e.shiftKey && i === list.length - 1)) {
         e.preventDefault()
@@ -873,6 +931,11 @@ document.addEventListener('keydown', (e) => {
   if (e.code === 'Space' && !(e.target.matches('button') && e.target.matches(':focus-visible'))) {
     e.preventDefault()
     toggle()
+  }
+  if ((e.key === '?' || e.key === '？') && !world.opened) {
+    e.preventDefault()
+    help()
+    return
   }
   if (e.code === 'KeyJ' && !world.opened && !bench.is()) planner.action('jot')
   if (e.code === 'KeyR') startToy()
@@ -993,6 +1056,18 @@ const native = device({
   },
 })
 const web = installWeb({ planner, desk, view })
+if (POMO_STREAM && hosted) {
+  // Only open a known read-only destination. Toys update recent history, so
+  // leave the final tap to the visitor. Never run an arbitrary query as a command.
+  const link = new URLSearchParams(location.search).get('guide')
+  if (link) {
+    history.replaceState(null, '', location.pathname)
+    const allowed = ['time', 'pet', 'figures', 'audio', 'ritual', 'stats', 'eye', 'device', 'settings', 'cache']
+    if (allowed.includes(link)) helpRoutes()[link]()
+    if (link === 'cat' || link === 'coat') help(false, link)
+    if (link === 'return') help()
+  }
+}
 function tick() {
   const day = timer.s.day
   timer.tick()

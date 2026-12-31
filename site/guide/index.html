@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; img-src 'self' data:; media-src 'self'; font-src 'self'; style-src 'self'; script-src 'self'; base-uri 'none'"
+    />
+    <title>番茄小憩 · 玩法图解</title>
+    <link rel="icon" href="../icon.png" />
+    <link rel="stylesheet" href="guide.css" />
+    <script defer src="guide.js"></script>
+  </head>
+  <body>
+    <header>
+      <div>
+        <a href="#1" class="brand" aria-label="番茄小憩玩法图解首页"
+          ><img alt="" src="../icon.png" /><span>番茄小憩<span class="long"> · 玩法图解</span></span></a
+        ><span class="version">0.7.1</span>
+        <div class="spacer"></div>
+        <a class="plain" href="../" target="_blank" rel="noopener">官网 ↗</a>
+        <a class="soft" href="../play/" target="_blank" rel="noopener" title="网页与安装包分开保存记录"
+          >打开网页版</a
+        >
+        <button class="movie" id="movie" aria-haspopup="dialog">▶ 52 秒</button>
+        <a class="go" href="../play/?open=skin" target="_blank" rel="noopener">在线换肤 ↗</a>
+      </div>
+    </header>
+    <main>
+      <aside id="toc">
+        <input
+          id="search"
+          type="search"
+          aria-label="搜索玩法和按钮"
+          placeholder="搜按钮、鞋柜、短休…"
+          autocomplete="off"
+        />
+        <div class="bar"><span id="count" role="status"></span><button id="reset">全部目录</button></div>
+        <nav id="list" class="list" aria-label="图解目录"></nav>
+        <p id="empty" hidden>没找到相关步骤。试试「旋转」「折痕」「备份」。</p>
+      </aside>
+      <article aria-labelledby="title">
+        <div class="info"><small id="tag"></small><span id="route"></span></div>
+        <h1 id="title" aria-live="polite"></h1>
+        <div id="body" class="body">
+          <figure>
+            <button id="picture" class="picture" aria-label="放大当前截图" aria-haspopup="dialog">
+              <img id="haze" alt="" aria-hidden="true" /><img id="image" alt="" /><span id="zoom"
+                >放大看 ↗</span
+              >
+            </button>
+            <div id="thumbs" role="group" aria-label="本节截图"></div>
+            <figcaption id="caption"></figcaption>
+          </figure>
+          <div>
+            <ol id="steps"></ol>
+            <div class="note" id="note"></div>
+            <a target="_blank" rel="noopener" id="webLink"></a>
+          </div>
+        </div>
+        <div class="nav">
+          <button id="prev">← 上一节</button><span id="position"></span><button id="back">回目录 ↑</button
+          ><button id="next">下一节 →</button>
+        </div>
+      </article>
+    </main>
+    <footer>
+      <span>小陈同学和小余同学 · 手机与电脑分开存档，切换设备前记得导出。</span>
+      <a href="https://github.com/ChenLaoshiYF/PomoPlay/releases/tag/v0.7.1" target="_blank" rel="noopener"
+        >下载各平台版本 ↗</a
+      >
+    </footer>
+    <dialog id="dialog" aria-labelledby="dialogTitle">
+      <div><span id="dialogTitle"></span><button id="close" aria-label="关闭预览">×</button></div>
+      <img id="large" alt="" hidden />
+      <video id="film" hidden controls playsinline preload="none" src="../media/tour.mp4">
+        <track default kind="captions" srclang="zh" label="简体中文" src="../media/tour.vtt" />
+      </video>
+      <details id="transcript" hidden>
+        <summary>17 个片段 · 按时间跳转</summary>
+        <p id="playerHint" role="status" hidden>
+          视频暂时无法播放，可以先看文字步骤，或<a href="../media/tour.mp4" download>下载视频</a>。
+        </p>
+        <ol>
+          <li>
+            <button type="button" data-at="0.080">
+              <time>00:00</time
+              ><span>点任务旁的三角形，继续画冬日明信片。<small>【山溪、林间风和晨鸟声】</small></span>
+            </button>
+          </li>
+          <li>
+            <button type="button" data-at="3.550">
+              <time>00:03</time><span>在外观与皮肤里试几套限定款。</span>
+            </button>
+          </li>
+          <li>
+            <button type="button" data-at="7.500">
+              <time>00:07</time><span>换上樱花邮局，计时继续。</span>
+            </button>
+          </li>
+          <li>
+            <button type="button" data-at="9.540">
+              <time>00:09</time><span>转动玻璃球，看林间小火车绕过山坡。</span>
+            </button>
+          </li>
+          <li>
+            <button type="button" data-at="12.550">
+              <time>00:12</time><span>模拟半折，切换到麻薯小猫。</span>
+            </button>
+          </li>
+          <li>
+            <button type="button" data-at="14.680">
+              <time>00:14</time><span>点击 90°，转过侧面和背面。</span>
+            </button>
+          </li>
+          <li>
+            <button type="button" data-at="17.300">
+              <time>00:17</time><span>按住揉一揉，再从两边拉开。<small>【柔软的挤压声】</small></span>
+            </button>
+          </li>
+          <li>
+            <button type="button" data-at="21.780">
+              <time>00:21</time><span>沿着裂口压碎咸鸭蛋壳。<small>【清脆的碎裂声】</small></span>
+            </button>
+          </li>
+          <li>
+            <button type="button" data-at="25.550">
+              <time>00:25</time><span>把蜂蜜胶拉成细丝。<small>【黏连和拉扯声】</small></span>
+            </button>
+          </li>
+          <li>
+            <button type="button" data-at="28.840">
+              <time>00:28</time><span>慢慢压扁金属罐。<small>【压板和罐身的折皱声】</small></span>
+            </button>
+          </li>
+          <li>
+            <button type="button" data-at="31.830">
+              <time>00:31</time><span>切下几片动力沙。<small>【细沙摩擦声】</small></span>
+            </button>
+          </li>
+          <li>
+            <button type="button" data-at="34.830">
+              <time>00:34</time><span>来回划过泡泡板。<small>【一连串弹响】</small></span>
+            </button>
+          </li>
+          <li>
+            <button type="button" data-at="37.340">
+              <time>00:37</time><span>在原来的环境声里加一层白噪音。</span>
+            </button>
+          </li>
+          <li>
+            <button type="button" data-at="39.820">
+              <time>00:39</time><span>摇一摇水晶球，等雪花落下来。</span>
+            </button>
+          </li>
+          <li>
+            <button type="button" data-at="42.310">
+              <time>00:42</time><span>在手记里翻看这个月的心情印章。</span>
+            </button>
+          </li>
+          <li>
+            <button type="button" data-at="44.780">
+              <time>00:44</time><span>摸摸小茄，浇水，开灯。</span>
+            </button>
+          </li>
+          <li>
+            <button type="button" data-at="49.070">
+              <time>00:49</time><span>回到计划。晚上换一套玉兔望月。<small>【环境声渐弱】</small></span>
+            </button>
+          </li>
+        </ol>
+      </details>
+    </dialog>
+    <noscript>请在浏览器中启用 JavaScript，或打开应用设置中的「玩法与按钮」。</noscript>
+  </body>
+</html>

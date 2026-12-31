@@ -83,7 +83,11 @@ def run(browser,w,h,theme):
  try:
     js("""n=>{lab.prefs.volume=0;lab.book.edit(db=>{db.skin=n},['skin']);lab.world.scene(n?'camp':'dawn')}""",theme)
     inspect('home',400)
-    p.click('#settings');inspect('settings',220);p.click('#close')
+    p.click('#settings');inspect('settings',220)
+    p.click('#helpSettings');inspect('help-list')
+    p.click('#helpTopic0');inspect('help-detail')
+    p.click('#helpBack');p.fill('#helpQuery','abc999');inspect('help-empty')
+    p.click('#clearHelp');p.click('#helpBack');p.click('#close')
     act('nav:0')
     for line in ['09:30-10:10 设计传感电路 #科研 !1','09:40-10:30 内部评审 !1','10:45 读书 !2','明天 11:00-12:00 新建计划 !3','待定 晒衣服 !4']:
        p.fill('#captureText',line);p.press('#captureText','Enter')

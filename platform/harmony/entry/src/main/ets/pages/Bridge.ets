@@ -24,6 +24,11 @@ export class TouchBridge {
     const url = updates ? 'https://github.com/ChenLaoshiYF/PomoPlay/releases/latest' : 'https://chenlaoshiyf.github.io/PomoPlay/';
     this.host?.startAbility({ action: 'ohos.want.action.viewData', uri: url }).catch((_e: BusinessError) => {});
   }
+  guide(topic: number): void {
+    if (!Number.isInteger(topic) || topic < 1 || topic > 18) { return; }
+    const url = 'https://chenlaoshiyf.github.io/PomoPlay/guide/#' + topic.toString();
+    this.host?.startAbility({ action: 'ohos.want.action.viewData', uri: url }).catch((_e: BusinessError) => {});
+  }
   camera(id: number): void {
     this.token = id;
     this.approved = 0;

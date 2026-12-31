@@ -90,4 +90,11 @@ fs.writeFileSync(
     .replace('__POMO_ASSETS__', entries),
 )
 fs.writeFileSync(output + '/.nojekyll', '')
+await build({
+  entryPoints: ['src/help/gallery.js'],
+  bundle: true,
+  minify: true,
+  target: ['chrome90', 'safari15'],
+  outfile: output + '/guide/guide.js',
+})
 console.log('Web app', digest)

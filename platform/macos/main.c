@@ -28,7 +28,10 @@ static Obj openWebsite(Obj self,SEL cmd,Obj view,Obj config,Obj action,Obj featu
  Obj url=send(send(action,"request"),"URL");
  Obj text=send(url,"absoluteString");
  const char *addresses[]={"https://chenlaoshiyf.github.io/PomoPlay/","https://github.com/ChenLaoshiYF/PomoPlay/releases/latest"};
- for(int i=0;i<2;i++)if(((Bool(*)(Obj,SEL,Obj))(void*)objc_msgSend)(text,sel("isEqualToString:"),str(addresses[i]))){
+ const char *topics[]={"1","2","3","4","5","6","7","8","9","10","11","12","13","14","15","16","17","18"};
+ for(int i=0;i<20;i++){
+   Obj expected=i<2?str(addresses[i]):call(str("https://chenlaoshiyf.github.io/PomoPlay/guide/#"),"stringByAppendingString:",str(topics[i-2]));
+   if(!((Bool(*)(Obj,SEL,Obj))(void*)objc_msgSend)(text,sel("isEqualToString:"),expected)) continue;
    ((Bool(*)(Obj,SEL,Obj))(void*)objc_msgSend)(send(cls("NSWorkspace"),"sharedWorkspace"),sel("openURL:"),url);
    break;
  }

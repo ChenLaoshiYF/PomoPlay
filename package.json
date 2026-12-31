@@ -4,7 +4,7 @@
  "license": "MIT",
  "description": "An offline Pomodoro timer, tactile playground and soundscape mixer",
  "repository": "github:ChenLaoshiYF/PomoPlay",
- "version": "0.7.0",
+ "version": "0.7.1",
  "type": "module",
  "scripts": {
   "build": "node tools/build.mjs",

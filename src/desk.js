@@ -17,7 +17,7 @@ import {
 const icon = (i) => createElement(i).outerHTML
 export const website = 'https://chenlaoshiyf.github.io/PomoPlay/'
 export const releases = 'https://github.com/ChenLaoshiYF/PomoPlay/releases/latest'
-export const about = `<div class="pInfo"><strong>番茄小憩　0.7.0</strong><span>开发人员　小陈同学和小余同学</span><a target="_blank" rel="noopener" href="${website}">官方网站 ↗　chenlaoshiyf.github.io/PomoPlay/</a><a target="_blank" rel="noopener" href="${releases}">查看最新版本与更新说明 ↗</a></div>`
+export const about = `<div class="pInfo"><strong>番茄小憩　0.7.1</strong><span>开发人员　小陈同学和小余同学</span><a target="_blank" rel="noopener" href="${website}">官方网站 ↗　chenlaoshiyf.github.io/PomoPlay/</a><a target="_blank" rel="noopener" href="${releases}">查看最新版本与更新说明 ↗</a></div>`
 import { Stage } from './stage.js'
 import { Clock } from './clock.js'
 import { Travel, exhibits } from './travels/index.js'

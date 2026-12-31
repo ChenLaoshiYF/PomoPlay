@@ -1,0 +1,177 @@
+#quickSettings{
+ display:grid;
+ grid-template-columns:repeat(2,minmax(0,1fr));
+ gap:9px;
+ margin:10px 0;
+}
+#quickSettings button{
+ min-width:0;
+ min-height:68px;
+ display:flex;
+ flex-direction:column;
+ align-items:center;
+ justify-content:center;
+ padding:9px 4px;
+ border-radius:16px;
+ gap:3px;
+ color:var(--ink);
+}
+#quickSettings span{
+ display:flex;
+ align-items:center;
+ justify-content:center;
+ gap:6px;
+ line-height:1.4;
+ font-size:14px;
+}
+#quickSettings small{font-size:12px;color:var(--muted);line-height:1.5;}
+#quickSettings svg{width:17px;height:17px;flex-shrink:0}
+#screenSettings{display:flex;align-items:stretch;gap:8px;flex-wrap:wrap;margin:10px 0}
+#screenSettings button{flex:auto;min-height:44px;color:var(--ink)}
+#helpSettings svg,
+#helpDesk svg {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+}
+#helpFind {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--soft);
+  padding: 0 13px;
+  min-height: 48px;
+  border-radius: 15px;
+  color: var(--muted);
+  border: 1px solid transparent;
+}
+#helpFind:focus-within {
+  border-color: currentColor;
+}
+#helpFind #helpQuery {
+  width: 100%;
+  min-width: 0;
+  color: var(--ink);
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  padding: 10px 0;
+  font: inherit;
+  font-size: 16px;
+}
+#helpQuery::placeholder {
+  color: var(--muted);
+}
+.helpHeading,
+.helpHeading button,
+.helpTopic,
+#helpGo,
+.helpOnline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.helpHeading {
+  justify-content: space-between;
+  margin: 4px 0;
+}
+.helpHeading button,
+.helpOnline {
+  min-height: 42px;
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 14px;
+}
+.helpHeading small {
+  font-size: 13px;
+  color: var(--muted);
+}
+.helpTopic {
+  width: 100%;
+  min-height: 52px;
+  line-height: 1.45;
+  padding: 9px 5px;
+  border-bottom: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+  border-radius: 9px;
+  text-align: left;
+  justify-content: flex-start;
+  background: transparent;
+  color: var(--ink);
+}
+.helpTopic strong {
+  flex: 1;
+  font-size: 14px;
+  line-height: 1.5;
+  text-align: left;
+  font-weight: 600;
+}
+.helpTopic span {
+  display: block;
+  flex: none;
+  min-width: 42px;
+  text-align: center;
+  border-radius: 10px;
+  background: var(--soft);
+  padding: 4px 6px;
+  font-size: 12px;
+}
+.helpBody h3 {
+  margin: 7px 0;
+  font:
+    700 23px/1.32 TomatoPen,
+    sans-serif;
+  color: var(--ink);
+}
+#helpDesk .helpRoute {
+  margin: 6px 0 12px;
+}
+.helpBody ol {
+  counter-reset: instruction;
+  list-style: none;
+  margin: 11px 0;
+  padding: 0;
+}
+.helpBody li {
+  position: relative;
+  padding-left: 33px;
+  margin: 12px 0;
+  font-size: 15px;
+  line-height: 1.75;
+  color: var(--ink);
+}
+.helpBody li::before {
+  counter-increment: instruction;
+  content: counter(instruction);
+  position: absolute;
+  left: 0;
+  top: 1px;
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  background: var(--soft);
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  font-size: 14px;
+}
+#helpDesk .helpHint {
+  padding: 13px 15px;
+  border-radius: 3px 15px 15px;
+  background: var(--soft);
+  color: var(--ink);
+  margin: 0;
+}
+#helpGo,
+.helpOnline {
+  justify-content: center;
+  text-align: center;
+}
+.helpOnline {
+  margin-top: 5px;
+  text-underline-offset: 4px;
+}
+@media (hover: hover) {
+  .helpTopic:hover {
+    background: var(--soft);
+  }
+}
