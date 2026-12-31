@@ -1,7 +1,7 @@
 // Cache only our shell and build-time assets. A running timer keeps the
 // current worker until the last window closes. No skipWaiting on updates.
 const prefix = 'pomoplay-' + self.registration.scope + '-'
-const release = 'cdb4af563fc3da2902b9'
+const release = 'bcdf3751909de3116365'
 const url = (path) => new URL(path, self.registration.scope).href
 const shell = url('./')
 const files = [shell, url('mark.png'), url('mark192.png'), url('manifest.webmanifest')]
