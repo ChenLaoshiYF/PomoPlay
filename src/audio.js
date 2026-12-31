@@ -98,6 +98,7 @@ export class Sound {
   }
   wake() {
     if (this.ctx) {
+      if (POMO_STREAM) loadWebTakes(this, source, mic, crustFoley)
       if (['suspended', 'interrupted'].includes(this.ctx.state)) this.ctx.resume().catch(() => {})
       return
     }
@@ -117,6 +118,11 @@ export class Sound {
       const b = (this.noiseBuf = a.createBuffer(1, a.sampleRate * 2, a.sampleRate)),
         d = b.getChannelData(0)
       for (let i = 0; i < d.length; i++) d[i] = rand(-1, 1)
+      if (POMO_STREAM) {
+        loadWebTakes(this, source, mic, crustFoley)
+        for (const i of this.requested) this.foley.prepare(i)
+        return
+      }
       const bytes = Uint8Array.from(atob(source.split(',')[1]), (v) => v.charCodeAt(0))
       a.decodeAudioData(
         bytes.buffer,

@@ -9,7 +9,7 @@ import time
 
 ROOT = Path(__file__).resolve().parents[1]
 TESTS = """
-sound_layout environment webapp site controls rotation contrast journey phase-ui
+sound_layout environment webapp web_media site controls rotation contrast journey phase-ui
 rest_ui jot backup peek mood room alignment viewer fold_desk fold_cpu skins
 festival templates poster upgrade connect exports travel travel_perf planner
 desk lens balance-ui layout software regression webkit hearing cleaning

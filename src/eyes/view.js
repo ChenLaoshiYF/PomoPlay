@@ -160,8 +160,11 @@ export function trackEyes({ onPose, onStatus, available, slow }) {
     status('boot')
     try {
       timeout(12000)
-      s.url = URL.createObjectURL(new Blob([POMO_EYE_WORKER], { type: 'text/javascript' }))
-      s.worker = new Worker(s.url)
+      if (POMO_STREAM) s.worker = new Worker(POMO_EYE_WORKER)
+      else {
+        s.url = URL.createObjectURL(new Blob([POMO_EYE_WORKER], { type: 'text/javascript' }))
+        s.worker = new Worker(s.url)
+      }
       s.worker.onerror = () => fail('unsupported')
       s.worker.onmessage = async (e) => {
         if (!valid()) {

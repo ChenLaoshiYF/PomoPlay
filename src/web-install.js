@@ -20,8 +20,11 @@ export function installWeb({ planner, desk, view }) {
       (reg?.waiting
         ? '更新已备好。关闭所有网页版窗口后，重新打开即可。'
         : cache
-          ? '已缓存此版本，可离线打开。清除站点数据会同时移除本机记录。'
+          ? POMO_STREAM
+            ? webMediaStatus()
+            : '已缓存此版本，可离线打开。清除站点数据会同时移除本机记录。'
           : '正在准备离线使用…')
+    if (POMO_STREAM) displayWebMedia(reg, cache)
     $('webInstall').hidden = !offer || installed
     $('webCheck').hidden = !reg
     $('webCheck').disabled = checking
@@ -40,6 +43,7 @@ export function installWeb({ planner, desk, view }) {
   async function prepare() {
     try {
       reg = await navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' })
+      if (POMO_STREAM) connectWebMedia(update)
       const waiting = () => {
         const w = reg.installing
         if (!w) return
@@ -79,9 +83,14 @@ export function installWeb({ planner, desk, view }) {
   }
   return {
     settings:
-      '<div class="pInfo"><strong>网页版 · 安装与更新</strong><span id="webCache" role="status"></span><small id="webGuide">可从支持的浏览器菜单选择「安装应用」或「添加到主屏幕」。</small><button class="quiet" id="webInstall" hidden>安装番茄小憩</button><button id="webCheck" class="quiet" hidden>检查网页更新</button></div>',
+      '<div class="pInfo"><strong>网页版 · 安装与更新</strong><span id="webCache" role="status"></span><small id="webGuide">可从支持的浏览器菜单选择「安装应用」或「添加到主屏幕」。</small>' +
+      (POMO_STREAM
+        ? '<progress id="mediaMeter" hidden aria-label="离线素材下载进度" style="accent-color:var(--accent);width:100%;height:8px"></progress><button class="quiet" id="webMedia" hidden>保存所有离线素材</button>'
+        : '') +
+      '<button class="quiet" id="webInstall" hidden>安装番茄小憩</button><button id="webCheck" class="quiet" hidden>检查网页更新</button></div>',
     attach() {
       update()
+      if (POMO_STREAM) bind($('webMedia'), toggleWebMedia)
       bind($('webInstall'), async () => {
         if (!offer) return
         const e = offer
@@ -108,6 +117,13 @@ export function installWeb({ planner, desk, view }) {
         }
         checking = false
         update()
+        if (POMO_STREAM)
+          setTimeout(() => {
+            if (!checking && reg && !reg.waiting) {
+              message = ''
+              update()
+            }
+          }, 3000)
       })
     },
   }

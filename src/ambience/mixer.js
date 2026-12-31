@@ -23,7 +23,9 @@ export async function buildLoop(a, id) {
   const channels = []
   let rate = 32000
   if (src) {
-    const decoded = await new Promise((ok, bad) => a.decodeAudioData(encodedBytes(src), ok, bad))
+    const decoded = POMO_STREAM
+      ? await decodeWebSample(a, src)
+      : await new Promise((ok, bad) => a.decodeAudioData(encodedBytes(src), ok, bad))
     rate = decoded.sampleRate
     for (let i = 0; i < decoded.numberOfChannels; i++) {
       // Allow for encoder padding on older WebKit and Android decoders.

@@ -453,7 +453,11 @@ function cards(reset = false) {
     b.innerHTML =
       '<span class="tile">' +
       (img
-        ? '<img alt="" draggable="false" src="' + img + '">'
+        ? (POMO_STREAM
+            ? '<img loading="lazy" decoding="async" alt="" draggable="false" src="'
+            : '<img alt="" draggable="false" src="') +
+          img +
+          '">'
         : '<span class="stub">' + icon(Shapes) + '</span>') +
       (prefs.faves.includes(t.id) ? '<span class="pin">' + icon(Heart) + '</span>' : '') +
       '</span><b>' +

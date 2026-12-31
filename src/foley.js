@@ -299,6 +299,20 @@ export class Foley {
   }
   prepare(index) {
     if (this.cache[index] || this.pending[index]) return
+    if (POMO_STREAM) {
+      this.pending[index] = true
+      decodeWebSample(this.bus.ctx, banks[index])
+        .then(
+          (clip) => {
+            this.cache[index] = clip
+          },
+          () => {},
+        )
+        .finally(() => {
+          this.pending[index] = false
+        })
+      return
+    }
     const data = Uint8Array.from(atob(banks[index].split(',')[1]), (q) => q.charCodeAt(0))
     this.pending[index] = true
     this.bus.ctx.decodeAudioData(
